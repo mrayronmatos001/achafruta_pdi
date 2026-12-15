@@ -1,0 +1,29 @@
+# Dependências do Projeto — TAD0018 (Processamento Digital de Imagens)
+#
+# IMPORTANTE (Economia de espaço / execução em CPU):
+# Antes de instalar este arquivo, instale o PyTorch na versão CPU com:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#
+# Depois instale o restante das dependências com:
+#   pip install -r requirements.txt
+
+# Processamento Digital de Imagens e visão computacional
+opencv-python
+numpy
+pillow
+
+# Indexação e busca vetorial (obrigatório pelo edital)
+faiss-cpu
+
+# Arquitetura cliente-servidor (API backend + upload de imagens)
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Análise experimental, métricas e geração de gráficos
+pandas
+matplotlib
+psutil
+
+# Cliente HTTP usado pelo experimento de desempenho (Papel 1)
+httpx

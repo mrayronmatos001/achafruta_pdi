@@ -1,0 +1,17 @@
+{
+  "data": "2026-12-13 15:30:57",
+  "so": "Windows-11-10.0.26300-SP0",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+  "nucleos_fisicos": 8,
+  "nucleos_logicos": 12,
+  "ram_total_gb": 7.7,
+  "python": "3.12.10",
+  "numpy": "2.5.4",
+  "cv2": "5.1.0",
+  "faiss": "1.16.1",
+  "torch": "2.15.0+cpu",
+  "fastapi": "0.168.0",
+  "gpu_cuda": false,
+  "simulado": false,
+  "carga_dinov2_s": 2.18
+}

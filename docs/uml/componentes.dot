@@ -1,0 +1,24 @@
+digraph G {
+  rankdir=TB; compound=true; fontname="Arial"; node [fontname="Arial", fontsize=11, shape=component, style=filled, fillcolor="#eef5f0"]; edge [fontname="Arial", fontsize=10];
+  labelloc=t; label="Diagrama de Componentes - Arquitetura Cliente-Servidor";
+  subgraph cluster_c { label="Navegador (Cliente)"; style=rounded;
+    FE [label="frontend/index.html\nHTML + CSS + JS (fetch)"]; }
+  subgraph cluster_s { label="Servidor Python (uvicorn)"; style=rounded;
+    APP [label="backend/app.py\nAPI REST (FastAPI)"];
+    PIPE [label="backend/pipeline.py\napoio: leitura de imagens,\namostras e medição por etapa"];
+    TRAD [label="backend/tradicional.py\nsegmentação HSV, descritores 19D,\nz-score"];
+    DEEP [label="backend/profundo.py\nDINOv2 (dinov2_vits14, 384D)"];
+    IDX [label="backend/indice.py\nFAISS IndexFlatL2 e IndexFlatIP (L2/cosseno)\n+ wrappers de indexação e consulta"]; }
+  subgraph cluster_d { label="Disco"; style=rounded;
+    IMG [shape=folder, label="dados/colecao e\ndados/consultas_teste\n(imagens)"];
+    IND [shape=folder, label="indices/\n.faiss .json .npy .npz"]; }
+  FE -> APP [label="HTTP/JSON\nGET /status, POST /indexar,\nPOST /consulta (multipart)"];
+  APP -> IDX [label="indexar_colecao()\nconsultar_por_imagem()"];
+  APP -> PIPE [style=dashed, label="decodificar imagem,\nsegmentação para a tela"];
+  IDX -> TRAD [label="imagem -> vetor 19D"];
+  IDX -> DEEP [label="imagem -> vetor 384D"];
+  IDX -> IMG [style=dashed, label="lê imagens"];
+  IDX -> IND [style=dashed, label="grava/carrega"];
+  TRAD -> IND [style=dashed, label="scaler z-score (RN07)"];
+  APP -> IMG [style=dashed, label="serve miniaturas"];
+}

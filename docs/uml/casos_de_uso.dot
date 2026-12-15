@@ -1,0 +1,20 @@
+digraph G {
+  rankdir=LR; fontname="Arial"; node [fontname="Arial", fontsize=11]; edge [fontname="Arial", fontsize=10];
+  labelloc=t; label="Diagrama de Casos de Uso - Sistema de Recuperação de Imagens";
+  U [label="Usuário", shape=box, style="rounded", penwidth=2];
+  subgraph cluster_s { label="Sistema de Recuperação de Imagens por Similaridade"; style=rounded; color="#555555";
+    node [shape=ellipse, style=filled, fillcolor="#eef5f0"];
+    UC1 [label="UC1 Criar e indexar\ncoleção de imagens\n(RF01)"];
+    UC2 [label="UC2 Consultar\npor imagem (RF02)"];
+    UC3 [label="UC3 Selecionar abordagem\ntradicional ou profunda\n(RF03, RF04)"];
+    UC4 [label="UC4 Configurar\nquantidade K\n(RF06)"];
+    UC5 [label="UC5 Visualizar resultados\nordenados (RF05, RF07)"];
+    UC6 [label="UC6 Consultar com imagem\nexterna à coleção (RF08)"];
+    UC7 [label="UC7 Visualizar segmentação\ne descritores (RF09)"];
+  }
+  U -> UC1 [arrowhead=none]; U -> UC2 [arrowhead=none]; U -> UC5 [arrowhead=none];
+  UC2 -> UC3 [style=dashed, label="«include»"];
+  UC2 -> UC4 [style=dashed, label="«include»"];
+  UC6 -> UC2 [style=dashed, label="«extend»"];
+  UC7 -> UC5 [style=dashed, label="«extend»"];
+}

@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant FE as Frontend
+    participant APP as app.py
+    participant IDX as indice.py (FAISS)
+    participant EXT as tradicional.py / profundo.py
+    participant D as Disco
+    U->>FE: clica em "Indexar coleção"
+    FE->>APP: POST /indexar
+    APP->>IDX: indexar_colecao(dados/colecao, indices/)
+    IDX->>D: lê imagens de dados/colecao
+    loop para cada abordagem
+        IDX->>EXT: extrai vetores da coleção
+        opt abordagem tradicional
+            IDX->>EXT: ajustar_e_salvar_scaler (z-score, RN07)
+            EXT->>D: scaler_tradicional.npz
+        end
+        IDX->>IDX: construir_indice_faiss (L2 e cosseno)
+        IDX->>D: .faiss (4 por abordagem), .npy, metadados.json
+    end
+    IDX-->>APP: resumo e tempos por abordagem
+    APP-->>FE: JSON
+    FE-->>U: resumo da indexação

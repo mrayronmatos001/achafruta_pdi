@@ -1,0 +1,25 @@
+﻿classe,arquivo,mascara_gt,iou_otsu,iou_hsv,ganho_hsv_sobre_otsu
+Apple Granny Smith 1,r_295_100.jpg,Apple_Granny_Smith_1__r_295_100_gt.png,0.9694,0.9679,-0.0015
+Apple Granny Smith 1,166_100.jpg,Apple_Granny_Smith_1__166_100_gt.png,0.7463,0.9753,0.229
+Apple Red 1,10_100.jpg,Apple_Red_1__10_100_gt.png,0.9753,0.9748,-0.0005
+Apple Red 1,269_100.jpg,Apple_Red_1__269_100_gt.png,0.9715,0.9733,0.0018
+Avocado 1,r_10_100.jpg,Avocado_1__r_10_100_gt.png,0.9673,0.9704,0.0031
+Avocado 1,39_100.jpg,Avocado_1__39_100_gt.png,0.9752,0.9556,-0.0196
+Banana 1,230_100.jpg,Banana_1__230_100_gt.png,0.9621,0.9399,-0.0222
+Banana 1,215_100.jpg,Banana_1__215_100_gt.png,0.9494,0.9497,0.0003
+Clementine 1,r_275_100.jpg,Clementine_1__r_275_100_gt.png,0.9651,0.9785,0.0134
+Clementine 1,16_100.jpg,Clementine_1__16_100_gt.png,0.9785,0.9759,-0.0026
+Lemon 1,r_59_100.jpg,Lemon_1__r_59_100_gt.png,0.9763,0.9807,0.0044
+Lemon 1,r_211_100.jpg,Lemon_1__r_211_100_gt.png,0.9806,0.978,-0.0026
+Limes 1,188_100.jpg,Limes_1__188_100_gt.png,0.9822,0.9704,-0.0117
+Limes 1,110_100.jpg,Limes_1__110_100_gt.png,0.9873,0.9698,-0.0175
+Orange 1,157_100.jpg,Orange_1__157_100_gt.png,0.9832,0.9724,-0.0108
+Orange 1,238_100.jpg,Orange_1__238_100_gt.png,0.9836,0.9716,-0.0121
+Pear 1,23_100.jpg,Pear_1__23_100_gt.png,0.98,0.9645,-0.0155
+Pear 1,r_226_100.jpg,Pear_1__r_226_100_gt.png,0.9772,0.9755,-0.0017
+Pineapple 1,r_69_100.jpg,Pineapple_1__r_69_100_gt.png,0.9616,0.9672,0.0056
+Pineapple 1,129_100.jpg,Pineapple_1__129_100_gt.png,0.9709,0.9655,-0.0054
+Strawberry 1,r_238_100.jpg,Strawberry_1__r_238_100_gt.png,0.9583,0.9434,-0.0149
+Strawberry 1,239_100.jpg,Strawberry_1__239_100_gt.png,0.9708,0.9518,-0.019
+Tomato 1,r_93_100.jpg,Tomato_1__r_93_100_gt.png,0.9708,0.9664,-0.0044
+Tomato 1,r_131_100.jpg,Tomato_1__r_131_100_gt.png,0.9731,0.9666,-0.0064

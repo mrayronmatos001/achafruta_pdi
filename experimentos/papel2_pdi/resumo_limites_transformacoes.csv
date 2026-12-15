@@ -1,0 +1,9 @@
+﻿transformacao,niveis_testados,tradicional_niveis_ok_80pct,dinov2_niveis_ok_80pct
+Escala,"0,50x, 0,75x, 1,25x, 1,50x","0,50x, 0,75x, 1,25x, 1,50x","0,50x, 0,75x, 1,25x, 1,50x"
+Translação,"5%, 10%, 20%, 30%","5%, 10%, 20%","5%, 10%, 20%, 30%"
+Rotação,"15°, 45°, 90°, 180°","15°, 45°, 90°, 180°","15°, 45°, 90°, 180°"
+Espelhamento,"Horizontal, Vertical","Horizontal, Vertical","Horizontal, Vertical"
+Cisalhamento,"0,10, 0,20, 0,30, 0,40","0,10, 0,20","0,10, 0,20, 0,30, 0,40"
+Brilho (β),"-60, -30, +30, +60",+30,"-60, -30, +30, +60"
+Contraste (α),"0,50, 0,75, 1,25, 1,50","1,25","0,50, 0,75, 1,25, 1,50"
+Textura (Blur),"k=3, k=5, k=9, k=15","k=3, k=5, k=9, k=15","k=3, k=5, k=9, k=15"

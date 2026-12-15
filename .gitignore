@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# IDE e Sistema Operacional
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Artefatos gerados pelo sistema (recriáveis a partir da base e do código)
+indices/
+*.index
+*.faiss
+*.npy
+*.npz
+*.pt
+*.pth
+
+# Dados brutos e pacotes compactados
+# Obs.: A coleção final processada fica versionada se couber no repositório/SIGAA;
+# caso contrário, manter apenas um link na documentação conforme o edital.
+dados/brutos/
+fruits-360-100x100-main/
+*.zip
+
+# Nota: NÃO ignorar resultados de experimentos (CSVs e gráficos em experimentos/),
+# pois eles alimentam diretamente os relatórios individuais.
+
+# Imagens soltas de referência na raiz (não sobem para o repositório)
+/*.jpg
+/*.jpeg
+/*.png
+
+# Arquivos antigos guardados pelo Arquiteto (nao entram no git)
+_aposentados/

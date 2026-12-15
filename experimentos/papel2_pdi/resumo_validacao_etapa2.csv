@@ -1,0 +1,6 @@
+﻿configuracao,dimensao,tempo_colecao_s,tempo_medio_consulta_ms,acerto_top1_pct,precision_at_5_pct
+"Tradicional Oficial (HSV + Morfologia, 19D)",19,2.25,1.16,99.58,99.08
+"Tradicional Otsu (cinza, 19D)",19,1.09,0.87,99.17,97.92
+Tradicional HSV sem cor (13D),13,0.64,0.51,90.0,87.33
+"Tradicional sem segmentação (imagem inteira, 19D)",19,0.67,0.53,100.0,99.92
+"Profunda DINOv2 (dinov2_vits14, 384D)",384,39.62,38.51,100.0,100.0

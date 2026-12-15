@@ -1,0 +1,10 @@
+﻿modo,cenario,precision_at_5_pct
+Com segmentação HSV (oficial),Consultas limpas (Test),99.08
+Com segmentação HSV (oficial),"Sob escala 0,50x",98.0
+Com segmentação HSV (oficial),Sob translação 30%,70.25
+Com segmentação Otsu,Consultas limpas (Test),97.92
+Com segmentação Otsu,"Sob escala 0,50x",97.58
+Com segmentação Otsu,Sob translação 30%,71.58
+Sem segmentação (imagem inteira),Consultas limpas (Test),99.92
+Sem segmentação (imagem inteira),"Sob escala 0,50x",8.33
+Sem segmentação (imagem inteira),Sob translação 30%,10.0

@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<!--
+  Cliente (frontend) — Papel 1 (Arquiteto de Software: Ayron).
+  Página única em HTML/CSS/JS puro: conversa com o servidor FastAPI usando fetch().
+    GET  /status     -> mostra o que está indexado
+    POST /indexar    -> cria os índices da coleção (RF01)
+    GET  /exemplos   -> imagens de teste prontas
+    POST /consulta   -> envia a imagem + parâmetros e desenha os resultados (RF02-RF09)
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 9c-1-3 1-6 4-7 .5 3-1 6-4 7z%22 fill=%22%235a8a2e%22/%3E%3Ccircle cx=%2214.5%22 cy=%2219%22 r=%229.5%22 fill=%22%23e2480c%22/%3E%3Cpath d=%22M8.8 16.2a6.6 6.6 0 0 1 4.4-4.6%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.6%22 stroke-width=%221.8%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2221.5%22 cy=%2221.5%22 r=%225.2%22 fill=%22%23fbf9f2%22 stroke=%22%2316130f%22 stroke-width=%222%22/%3E%3Cpath d=%22M25.4 25.4L29.5 29.5%22 stroke=%22%2316130f%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<title>AchaFruta — PDI</title>
+<style>
+  @property --tom { syntax: "<color>"; inherits: true; initial-value: #f3f0e8; }
+  :root {
+    --papel: #f4f1ea; --tinta: #16130f; --mudo: #625b4f; --linha: rgba(22,19,15,.14);
+    --acento: #e2480c; --acento2: #b93a08;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --vidro: rgba(255,255,255,.58);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font-family: var(--sans); color: var(--tinta); font-size: 14px; }
+  button { font-family: inherit; cursor: pointer; }
+  select { display: none; }
+  [hidden] { display: none !important; }
+
+  /* fundo vivo: a cor da fruta em foco tinge a tela inteira */
+  .tela { position: fixed; inset: 0; --tom: #f3f0e8; transition: --tom .8s ease;
+    background:
+      radial-gradient(55% 70% at 22% 48%, color-mix(in srgb, var(--tom) 34%, var(--papel)) 0%, transparent 72%),
+      radial-gradient(45% 55% at 88% 8%, color-mix(in srgb, var(--tom) 26%, #fff) 0%, transparent 70%),
+      var(--papel); }
+
+  /* ---------- barra de controles flutuante (vidro) ---------- */
+  .barra { position: absolute; z-index: 20; top: 14px; left: 14px; right: 14px; min-height: 58px; padding: 8px 12px 8px 18px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: var(--vidro); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.75); border-radius: 20px; box-shadow: 0 8px 30px rgba(40,25,10,.10); }
+  .marca { font-family: var(--serif); font-size: 24px; letter-spacing: -.01em; margin-right: 6px; white-space: nowrap; }
+  .marca em { color: var(--acento); }
+  button.marca { display: inline-flex; align-items: center; gap: 9px; border: 0; background: transparent; padding: 2px 6px 2px 0; color: var(--tinta); cursor: pointer; border-radius: 10px; transition: transform .2s; }
+  button.marca:hover { transform: translateY(-1px); }
+  button.marca:hover .logo { transform: rotate(-8deg) scale(1.06); }
+  .logo { flex: none; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .grupo { display: flex; flex-direction: column; gap: 3px; }
+  .grupo > span { font: 10.5px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: #5f584c; padding-left: 4px; cursor: help; }
+  .seg { display: inline-flex; background: rgba(22,19,15,.07); border-radius: 12px; padding: 3px; position: relative; }
+  .seg button { border: 0; background: transparent; color: var(--tinta); padding: 8px 13px; min-height: 34px; border-radius: 9px; font-size: 12.5px; transition: color .3s; white-space: nowrap; }
+  .seg button { position: relative; z-index: 1; font-weight: 600; color: rgba(22,19,15,.58); }
+  .seg button.on { color: var(--tinta); }
+  .seg .ind { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; background: #fff; border-radius: 9px; box-shadow: 0 2px 8px rgba(0,0,0,.12); pointer-events: none; }
+  .seg.anima .ind { transition: transform .38s cubic-bezier(.3,.85,.25,1), width .38s cubic-bezier(.3,.85,.25,1); }   /* o "botão branco" desliza de uma opção para a outra */
+  .ic2 { flex: none; vertical-align: -3px; margin-right: 6px; opacity: .85; }
+  .seg button { display: inline-flex; align-items: center; }
+  .mini .ic2 { margin-right: 0; vertical-align: 0; }
+  .status .ic2 { margin-right: 6px; vertical-align: -3px; color: #5f584c; }
+  .seg button:not(.on):hover { color: var(--tinta); }
+  .num { display: flex; align-items: center; background: rgba(22,19,15,.07); border-radius: 12px; padding: 3px; }
+  .num button { width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; font-size: 16px; }
+  .num button:hover { background: #fff; }
+  .num input { width: 34px; text-align: center; border: 0; background: transparent; font: 600 13px var(--mono); -moz-appearance: textfield; }
+  .num input::-webkit-outer-spin-button, .num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .num input:focus { outline: none; }
+  .espaco { flex: 1; }
+  .estado { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border: 1px solid var(--linha); border-radius: 14px; background: rgba(255,255,255,.35); margin-right: 8px; }
+  .estado .status { gap: 14px; }
+  .estado .status > span:first-child { padding-right: 14px; border-right: 1px solid var(--linha); }
+  .mini { border: 0; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--tinta); background: rgba(22,19,15,.07); transition: background .2s; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .mini:hover { background: #fff; }
+  .mini:disabled { opacity: .6; cursor: wait; }
+  .mini.destaque { background: var(--acento); color: #fff; }
+  .mini .spin { border-color: rgba(0,0,0,.2); border-top-color: var(--tinta); }
+  .acoes { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; margin-left: auto; }
+  .barra button:focus-visible, .barra input:focus-visible, .barra .num:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .seg button[aria-checked=false]:hover { color: #000; }
+  @media (max-width: 1400px) { .status .rot { display: none; } .status { gap: 8px; } }
+  @media (max-width: 1180px) { .barra { gap: 10px; padding-left: 14px; } .marca { font-size: 21px; } .pilula { padding: 10px 14px; } #btnEnviar { padding: 10px 12px; } }
+  @media (max-width: 1280px) { .acoes { flex: 1 1 100%; } .acoes .pilula.forte { flex: 1; justify-content: center; } .espaco { display: none; } .estado { margin-right: auto; } }
+  @media (max-width: 560px) { .barra { left: 8px; right: 8px; top: 8px; } .grupo { flex: 1 1 auto; } .seg { width: 100%; } .seg button { flex: 1; padding-inline: 8px; } .acoes { flex-wrap: wrap; } .acoes .pilula { flex: 1 1 auto; justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  .pilula { border: 0; border-radius: 14px; padding: 10px 18px; font-size: 13px; font-weight: 600; transition: transform .15s, background .2s, box-shadow .2s; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .pilula:active { transform: scale(.97); }
+  .pilula.clara { background: rgba(22,19,15,.07); color: var(--tinta); }
+  .pilula.clara.destaque { box-shadow: inset 0 0 0 1.5px var(--acento); color: var(--acento2); }
+  .pilula.clara:hover { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+  .pilula.forte { background: var(--acento); color: #fff; box-shadow: 0 6px 18px rgba(226,72,12,.35); }
+  .pilula.forte:hover { background: var(--acento2); }
+  .pilula:disabled { opacity: .6; cursor: wait; }
+  .status { font: 11px var(--mono); color: var(--mudo); display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+  .status b { color: var(--tinta); font-weight: 600; }
+  .status i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; background: #d9a441; }
+  .status i.ok { background: #3fae5a; }
+  .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: gira .7s linear infinite; }
+  .pilula.clara .spin { border-color: rgba(0,0,0,.2); border-top-color: var(--tinta); }
+  @keyframes gira { to { transform: rotate(360deg); } }
+
+  /* ---------- palco ---------- */
+  .palco { position: absolute; top: 88px; left: 0; right: 0; bottom: 150px; }
+  .vazio { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 9vw; pointer-events: none; transition: opacity .5s, transform .5s; }
+  .vazio { isolation: isolate; }
+  .vazio::before { content: ""; position: absolute; z-index: -1; left: 0; top: 50%; width: 62%; height: 75%; transform: translateY(-50%); background: radial-gradient(closest-side, rgba(244,241,234,.96) 55%, rgba(244,241,234,0) 100%); }   /* véu claro: o texto nunca fica sobre a cor da fruta */
+  .vazio h1 { font: 400 clamp(46px, 9vh, 96px)/.98 var(--serif); letter-spacing: -.03em; margin: 0 0 18px; }
+  .vazio h1 em { color: var(--acento); }
+  .vazio p { font: 400 17px/1.5 var(--sans, system-ui, sans-serif); color: #4d473d; margin: 0; }
+  .vazio .seta-baixo { margin-top: 26px; font-size: 28px; color: var(--acento); animation: pula 1.6s ease-in-out infinite; }
+  @keyframes pula { 50% { transform: translateY(10px); } }
+  .palco.com-resultado .vazio { opacity: 0; transform: translateX(-30px); }
+
+
+  /* ---------- prévia 3D da fruta sob o mouse ---------- */
+  .previa { position: absolute; right: 7vw; top: 50%; width: min(46vh, 36vw); height: min(46vh, 36vw); transform: translateY(-54%); transition: opacity .5s, transform .6s; pointer-events: none; }
+  .palco.com-resultado .previa { opacity: 0; transform: translateY(-54%) translateX(40px); }
+  .cena { position: absolute; inset: 0; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .previa.troca .cena { animation: pop .55s cubic-bezier(.2,.9,.25,1.2); }
+  @keyframes pop { from { transform: scale(.55); opacity: 0; } to { transform: none; opacity: 1; } }
+  .chao { position: absolute; left: 15%; right: 15%; bottom: -6%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(40,20,5,.28), transparent); filter: blur(5px); }
+  .legenda3d { position: absolute; left: 0; right: 0; bottom: -17%; text-align: center; }
+  .legenda3d b { display: block; font: 400 clamp(26px, 4.4vh, 40px) var(--serif); letter-spacing: -.02em; }
+  .legenda3d span { font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mudo); }
+
+  /* ---------- resultados: consulta à esquerda, cartões de resultado à direita (tudo visível, sem carrossel) ---------- */
+  .resultados { position: absolute; left: 0; right: 0; top: 14px; bottom: 6px; padding: 0 4vw; display: grid; grid-template-columns: minmax(270px, 330px) 1fr; grid-template-rows: minmax(0, 1fr); gap: 30px; opacity: 0; pointer-events: none; transform: translateY(16px); transition: opacity .5s, transform .6s cubic-bezier(.2,.8,.2,1); }
+  .palco.com-resultado .resultados { opacity: 1; pointer-events: auto; transform: none; }
+  .col-consulta { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; scrollbar-width: thin; padding-right: 4px; }
+  .foto-consulta { position: relative; flex: 0 0 auto; width: min(100%, 220px, 23vh); aspect-ratio: 1; display: grid; place-items: center; border-radius: 20px; background: rgba(255,255,255,.6); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 10px 30px rgba(40,25,10,.08); cursor: zoom-in; }
+  .foto-consulta img { max-width: 90%; max-height: 82%; object-fit: contain; margin-top: 14px; }
+  .foto-consulta span, .cartao .rotulo { position: absolute; top: 10px; left: 12px; font: 10px var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--mudo); }
+  .col-consulta > :first-child { margin-top: auto; } .col-consulta > :last-child { margin-bottom: auto; }   /* centraliza sem cortar o topo quando falta altura */
+  .col-consulta .titulo { font-size: clamp(28px, 4.6vh, 42px); margin: 2px 0 0; }
+  .col-consulta .params { margin: 0; }
+  .col-consulta .minis { position: static; }
+  .col-consulta .acoes { margin-top: 4px; }
+  .cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; align-content: center; overflow-y: auto; min-height: 0; padding: 8px 8px 16px 4px; scrollbar-width: thin; }
+  .cartao { position: relative; display: flex; flex-direction: column; gap: 9px; text-align: left; padding: 10px 10px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,.85); background: rgba(255,255,255,.62); box-shadow: 0 6px 20px rgba(40,25,10,.07); cursor: zoom-in; color: var(--tinta); opacity: 0; animation: entra .55s cubic-bezier(.2,.8,.2,1) forwards; transition: transform .25s, box-shadow .25s, background .25s; }
+  @keyframes entra { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  .cartao:hover, .cartao:focus-visible { transform: translateY(-4px); background: rgba(255,255,255,.9); box-shadow: 0 14px 34px rgba(40,25,10,.15); }
+  .cartao .foto { aspect-ratio: 1; display: grid; place-items: center; border-radius: 14px; background: rgba(255,255,255,.75); overflow: hidden; }
+  .cartao .foto img { max-width: 94%; max-height: 94%; object-fit: contain; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  .cartao:hover .foto img { transform: scale(1.06); }
+  .cartao .rank { position: absolute; top: 16px; left: 16px; font: 600 12px var(--mono); color: #fff; background: var(--tinta); border-radius: 8px; padding: 2px 8px; }
+  .cartao.melhor .rank { background: var(--acento); }
+  .cartao h3 { font: 400 23px/1.05 var(--serif); letter-spacing: -.01em; margin: 2px 4px 0; }
+  .cartao .linha { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px; font: 11px var(--mono); color: var(--mudo); }
+  .cartao .linha b { font-size: 14px; color: var(--tinta); }
+  .cartao .mini-regua { height: 3px; margin: 0 4px; background: var(--linha); border-radius: 2px; overflow: hidden; }
+  .cartao .mini-regua u { display: block; height: 100%; background: var(--tinta); border-radius: 2px; }
+  .cartao.melhor .mini-regua u { background: var(--acento); }
+  .cartao .comparar { margin: 0 4px; font: 10.5px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--mudo); transition: color .2s; }
+  .cartao:hover .comparar { color: var(--acento); }
+  @media (max-width: 900px) { .resultados { grid-template-columns: 1fr; overflow-y: auto; gap: 18px; } .col-consulta { overflow: visible; } .cartoes { overflow: visible; } }
+  .trilho { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+  .trilho::-webkit-scrollbar { display: none; }
+  .slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; padding: 0 7vw 18px; }
+  @media (max-width: 900px) { .slide { grid-template-columns: 1fr; padding: 0 6vw; } }
+  .col-fruta { position: relative; display: flex; align-items: center; justify-content: center; height: 100%; }
+  .fruta { position: relative; max-width: 100%; max-height: 100%; width: auto; height: min(100%, 46vh, 420px); object-fit: contain; filter: drop-shadow(0 22px 26px rgba(60,35,10,.22)); cursor: zoom-in; transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .5s; }
+  .slide:not(.ativo) .fruta { transform: scale(.72) translateX(-40px); opacity: 0; }
+  .slide.ativo .fruta { transform: scale(1); opacity: 1; }
+  .slide.ativo .fruta:hover { transform: scale(1.06) rotate(-1.5deg); }
+  .numeral { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); font: 400 min(46vh, 34vw)/1 var(--serif); letter-spacing: -.05em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--tinta) 22%, transparent); pointer-events: none; transition: opacity .6s, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .slide:not(.ativo) .numeral { opacity: 0; transform: translate(-30%, -52%); }
+  .col-info > * { transition: opacity .6s, transform .7s cubic-bezier(.2,.8,.2,1); }
+  .slide:not(.ativo) .col-info > * { opacity: 0; transform: translateY(26px); }
+  .slide.ativo .col-info > *:nth-child(2) { transition-delay: .06s; } .slide.ativo .col-info > *:nth-child(3) { transition-delay: .12s; }
+  .slide.ativo .col-info > *:nth-child(4) { transition-delay: .18s; } .slide.ativo .col-info > *:nth-child(5) { transition-delay: .24s; }
+  .slide.ativo .col-info > *:nth-child(6) { transition-delay: .3s; }
+  .eyebrow { font: 11px var(--mono); text-transform: uppercase; letter-spacing: .16em; color: var(--mudo); margin-bottom: 10px; }
+  .eyebrow b { color: var(--acento); font-weight: 600; }
+  .classe, .titulo { font: 400 clamp(42px, 8.5vh, 88px)/1 var(--serif); letter-spacing: -.03em; margin: 0 0 8px; }
+  .titulo { font-size: clamp(34px, 6.5vh, 66px); }
+  .classe em, .titulo em { color: var(--acento); }
+  .arq { font: 12px var(--mono); color: var(--mudo); margin-bottom: 22px; }
+  .medidaG { font: 500 clamp(30px, 5vh, 52px) var(--mono); letter-spacing: -.03em; }
+  .medidaG small { font: 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mudo); margin-left: 10px; }
+  .regua { position: relative; height: 2px; background: var(--linha); margin: 18px 0 8px; max-width: 460px; border-radius: 2px; }
+  .regua u { position: absolute; left: 0; top: 0; height: 100%; background: var(--tinta); border-radius: 2px; transition: width 1s cubic-bezier(.2,.8,.2,1) .2s; }
+  .regua i { position: absolute; top: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 5px rgba(226,72,12,.18); transition: left 1s cubic-bezier(.2,.8,.2,1) .2s; }
+  .escala { display: flex; justify-content: space-between; max-width: 460px; font: 10px var(--mono); color: var(--mudo); text-transform: uppercase; letter-spacing: .1em; }
+  .acoes { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+  .params { font: 12px var(--mono); color: var(--mudo); margin: 4px 0 22px; line-height: 1.7; }
+  .traco { display: flex; height: 8px; background: rgba(0,0,0,.08); border-radius: 4px; overflow: hidden; margin-bottom: 8px; max-width: 460px; }
+  .traco i { display: block; height: 100%; min-width: 2px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 4px 20px; font: 12px var(--mono); }
+  .legenda span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+  .totais { font: 12px var(--mono); color: var(--mudo); margin-top: 10px; }
+  .minis { position: absolute; left: 0; bottom: 0; display: flex; gap: 12px; }
+  .minis figure { margin: 0; text-align: center; }
+  .minis img { display: block; width: 84px; height: 84px; object-fit: contain; cursor: zoom-in; border-radius: 10px; }
+  .minis figcaption { font: 9px var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--mudo); }
+
+  .nav { position: absolute; top: 50%; width: 50px; height: 50px; margin-top: -25px; border-radius: 50%; border: 0; z-index: 5; font-size: 22px;
+    background: var(--vidro); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 6px 20px rgba(40,25,10,.12); transition: transform .2s, background .2s, opacity .3s; }
+  .nav:hover { background: #fff; transform: scale(1.1); }
+  .nav.esq { left: 18px; } .nav.dir { right: 18px; }
+  .nav[disabled] { opacity: 0; pointer-events: none; }
+  .pontos { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 8px; z-index: 5; }
+  .pontos i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.28); cursor: pointer; transition: all .4s cubic-bezier(.2,.8,.2,1); }
+  .pontos i::before { content: ""; position: absolute; inset: -10px -5px; }   /* área de clique maior que a bolinha */
+  .pontos i:hover { background: rgba(0,0,0,.5); }
+  .pontos i:focus-visible, .ex:focus-visible, .nav:focus-visible, .pilula:focus-visible, .zoombar button:focus-visible, #zoom button:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+  .pontos i.on { width: 30px; border-radius: 4px; background: var(--acento); }
+
+  /* ---------- dock de frutas com lupa ---------- */
+  .dock { position: absolute; z-index: 15; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); padding: 6px 14px 8px;
+    display: flex; align-items: flex-end; gap: 2px; background: var(--vidro); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.75); border-radius: 24px; box-shadow: 0 10px 34px rgba(40,25,10,.12); }
+  .ex { position: relative; width: 48px; flex: 0 0 48px; height: 52px; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
+  .ex img { position: absolute; bottom: 0; width: 48px; height: 48px; object-fit: contain; transform-origin: 50% 100%; transition: transform .12s ease-out; will-change: transform; }
+  .ex.sel::after { content: ""; position: absolute; bottom: -6px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--acento); }
+  .ex .nome { position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%) translateY(6px); background: var(--tinta); color: #fff; font: 10px var(--mono); padding: 4px 8px; border-radius: 7px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 3; }
+  .ex.foco .nome, .ex:focus-visible .nome { opacity: 1; transform: translateX(-50%); }
+  /* balão padrão do site (mesmo visual do nome das frutas no dock) */
+  .dica { position: fixed; z-index: 300; max-width: 280px; background: var(--tinta); color: #fff; font: 11px/1.45 var(--mono); padding: 6px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.25); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .15s; }
+  .dica.on { opacity: 1; transform: none; }
+  .pal-bloco { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+  .pal-bloco > span { font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #a89f8d; }
+  .tempo-t { font: 10.5px var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--mudo); }
+  .etapas { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
+  .etapas div { font: 11px var(--mono); color: var(--mudo); }
+  .etapas div::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+  .etapas b { display: block; margin: 2px 0 0 14px; font-size: 13px; color: var(--tinta); font-weight: 600; }
+  .sep { width: 1px; align-self: stretch; background: var(--linha); margin: 6px 8px; }
+
+  /* ---------- avisos, arrastar e soltar, painéis ---------- */
+  .aviso { position: absolute; z-index: 40; left: 50%; top: 86px; transform: translate(-50%, -20px); background: var(--tinta); color: #fff; font: 12px var(--mono); padding: 10px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: all .35s cubic-bezier(.2,.8,.2,1); max-width: 80vw; }
+  .aviso.on { opacity: 1; transform: translate(-50%, 0); }
+  .aviso.erro { background: #b3261e; }
+  .soltar { position: absolute; inset: 10px; z-index: 50; border: 2px dashed var(--acento); border-radius: 26px; background: rgba(244,241,234,.86); display: flex; align-items: center; justify-content: center; font: 400 44px var(--serif); color: var(--acento); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .soltar.on { opacity: 1; }
+  .gaveta { position: absolute; z-index: 30; top: 88px; right: 14px; bottom: 150px; width: 340px; padding: 20px 22px; overflow: auto; background: rgba(255,255,255,.82); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.9); border-radius: 22px; box-shadow: 0 10px 40px rgba(40,25,10,.16); transform: translateX(380px); transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+  .gaveta.on { transform: none; }
+  .gaveta h3 { font: 400 26px var(--serif); margin: 0 0 4px; }
+  .gaveta p { font: 11px var(--mono); color: var(--mudo); margin: 0 0 14px; }
+  .gaveta table { border-collapse: collapse; font: 12px var(--mono); width: 100%; }
+  .gaveta td, .gaveta th { padding: 5px 0; border-bottom: 1px solid var(--linha); text-align: left; }
+  .gaveta td:last-child, .gaveta th:last-child { text-align: right; }
+  .gaveta th { font-weight: 400; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--mudo); }
+  .x { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(22,19,15,.08); font-size: 16px; }
+  .x:hover { background: var(--tinta); color: #fff; }
+
+  /* ---------- comparação: consulta x resultado ---------- */
+  .zoom { position: fixed; inset: 0; z-index: 100; background: radial-gradient(120% 120% at 50% 0%, #2a241d 0%, #12100d 70%); backdrop-filter: blur(6px); display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .3s; color: #ece7da; }
+  .zoom.on { opacity: 1; pointer-events: auto; }
+  .zoom .topo { display: flex; align-items: center; gap: 10px; padding: 14px 20px; }
+  .zoom .topo .espaco { flex: 1; }
+  .zoom .topo > button, .zctrl button { border: 1px solid #4d473c; background: transparent; color: #ece7da; width: 38px; height: 38px; border-radius: 50%; font-size: 18px; display: grid; place-items: center; }
+  .zoom .topo > button:hover, .zctrl button:hover { background: #ece7da; color: var(--tinta); }
+  .zctrl { display: flex; align-items: center; gap: 6px; font: 12px var(--mono); color: #cfc8b8; }
+  .zctrl button { width: 32px; height: 32px; padding: 0; } .zctrl button svg { width: 16px; height: 16px; } .zoom .topo > button { padding: 0; }
+  .zoom .nivel { min-width: 46px; text-align: center; }
+  .modo { display: inline-flex; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.08); }
+  .modo button { border: 0; background: transparent; color: #cfc8b8; padding: 8px 14px; border-radius: 9px; font: 600 12.5px var(--sans, inherit); display: inline-flex; align-items: center; gap: 7px; }
+  .modo button.on { background: #f4efe3; color: var(--tinta); }
+  .cmp-cena { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: clamp(14px, 3vw, 44px); padding: 0 24px; }
+  .col-cmp { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .painel { position: relative; overflow: hidden; width: min(44vh, 38vw); aspect-ratio: 1; border-radius: 22px; background: radial-gradient(circle at 50% 38%, #fbf9f2 0%, #e9e3d3 100%); box-shadow: 0 18px 50px rgba(0,0,0,.45); cursor: grab; touch-action: none; }
+  .cmp-cena.rev .painel { width: min(58vh, 70vw); cursor: ew-resize; }
+  .painel img { position: absolute; left: 50%; top: 50%; width: 84%; height: 84%; object-fit: contain; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
+  .painel img.pix { image-rendering: pixelated; }
+  .camada { position: absolute; inset: 0; }
+  .camada.topo2 { clip-path: inset(0 0 0 var(--x, 50%)); }
+  .puxador { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); z-index: 3; pointer-events: none; }
+  .puxador::after { content: "↔"; position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: #fff; color: var(--tinta); display: grid; place-items: center; font-size: 17px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  .etq { position: absolute; top: 12px; z-index: 4; background: rgba(22,19,15,.82); color: #fff; font: 600 11px var(--mono); padding: 5px 10px; border-radius: 8px; pointer-events: none; }
+  .etq.e { left: 12px; } .etq.d { right: 12px; background: var(--acento); }
+  .nome-cmp { font: 400 24px/1 var(--serif); letter-spacing: -.01em; }
+  .nome-cmp small { font: 11px var(--mono); color: #a89f8d; letter-spacing: .12em; text-transform: uppercase; margin-right: 8px; }
+  .pal { display: flex; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  .pal i { display: block; height: 100%; }
+  .anel { position: relative; width: 112px; height: 112px; flex: none; }
+  .anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .anel circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .anel .fundo { stroke: rgba(255,255,255,.12); }
+  .anel .valor { stroke: var(--acento); transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); }
+  .anel b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 32px var(--serif); letter-spacing: -.02em; }
+  .anel b small { font: 12px var(--mono); color: #a89f8d; margin-left: 2px; margin-top: 6px; }
+  .meio-cmp { display: flex; flex-direction: column; align-items: center; gap: 8px; font: 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #a89f8d; }
+  .tira { display: flex; justify-content: center; gap: 10px; padding: 12px 20px 22px; overflow-x: auto; }
+  .tira button { position: relative; flex: none; width: 66px; height: 66px; border-radius: 14px; border: 2px solid transparent; background: radial-gradient(circle at 50% 38%, #fbf9f2, #e4ddcb); padding: 0; opacity: .6; transition: opacity .2s, transform .2s, border-color .2s; }
+  .tira button img { width: 82%; height: 82%; object-fit: contain; }
+  .tira button:hover { opacity: 1; transform: translateY(-3px); }
+  .tira button.on { opacity: 1; border-color: var(--acento); transform: translateY(-3px); }
+  .tira button em { position: absolute; left: 4px; bottom: 3px; font: 600 10px var(--mono); font-style: normal; background: rgba(22,19,15,.85); color: #fff; border-radius: 5px; padding: 1px 5px; }
+  .tira .sep { flex: none; width: 1px; background: rgba(255,255,255,.18); margin: 4px 4px; }
+  @media (max-width: 760px) { .cmp-cena:not(.rev) { flex-direction: column; } .painel { width: min(30vh, 70vw); } .meio-cmp { flex-direction: row; } .anel { width: 70px; height: 70px; } .anel b { font-size: 20px; } .anel b small { display: none; } }
+
+  /* coluna da consulta: menos texto, mais leitura rápida */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { font: 600 11.5px var(--mono); padding: 5px 10px; border-radius: 999px; background: rgba(22,19,15,.07); color: var(--tinta); cursor: help; }
+  .tempo { display: flex; flex-direction: column; gap: 8px; }
+  .tempo-n { font: 400 40px/1 var(--serif); letter-spacing: -.02em; cursor: help; }
+  .tempo-n small { font: 12px var(--mono); color: var(--mudo); letter-spacing: 0; margin-left: 4px; }
+  .tempo .traco { margin-bottom: 0; }
+  .tempo .legenda { font-size: 11px; gap: 4px 14px; color: var(--mudo); }
+</style>
+</head>
+<body>
+<div class="tela" id="tela">
+
+  <!-- ================= CONTROLES (RF01, RF02, RF03, RF06) ================= -->
+  <header class="barra">
+    <button class="marca" id="marca" title="Voltar ao início" aria-label="AchaFruta — voltar ao início"><svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 9c-1-3 1-6 4-7 .5 3-1 6-4 7z" fill="#5a8a2e"/><circle cx="14.5" cy="19" r="9.5" fill="#e2480c"/><path d="M8.8 16.2a6.6 6.6 0 0 1 4.4-4.6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/><circle cx="21.5" cy="21.5" r="5.2" fill="#fbf9f2" stroke="#16130f" stroke-width="2"/><path d="M25.4 25.4L29.5 29.5" stroke="#16130f" stroke-width="2.6" stroke-linecap="round"/></svg><span>Acha<em>Fruta</em></span></button>
+
+    <div class="grupo"><span title="Como a fruta é descrita para comparação">Abordagem</span>
+      <div class="seg" data-alvo="abordagem" role="radiogroup" aria-label="Abordagem">
+        <button role="radio" data-v="profunda" class="on" title="DINOv2: rede neural que descreve a imagem em 384 números (mais precisa)"><svg class="ic2" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6.8l3.2 4M7 17.2l3.2-4M14 11l3.2-3.2M14 13l3.2 3.2"/></svg>DINOv2</button>
+        <button role="radio" data-v="tradicional" title="Tradicional: 19 descritores de cor, forma e textura calculados à mão (mais rápida)"><svg class="ic2" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="10" cy="12" r="2"/></svg>Tradicional</button></div>
+      <select id="abordagem" aria-hidden="true" tabindex="-1"><option value="profunda"></option><option value="tradicional"></option></select></div>
+    <div class="grupo"><span title="Como a distância entre duas frutas é medida">Distância</span>
+      <div class="seg" data-alvo="metrica" role="radiogroup" aria-label="Distância">
+        <button role="radio" data-v="l2" class="on" title="L2: distância euclidiana (em linha reta) entre as descrições"><svg class="ic2" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="17" r="2"/><circle cx="19" cy="7" r="2"/><path d="M6.5 15.5l11-7"/></svg>L2</button>
+        <button role="radio" data-v="cosseno" title="Cosseno: compara o ângulo entre as descrições, ignorando a intensidade"><svg class="ic2" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M4 19L17 6"/><path d="M11 19a7 7 0 0 0-2-5"/></svg>Cosseno</button></div>
+      <select id="metrica" aria-hidden="true" tabindex="-1"><option value="l2"></option><option value="cosseno"></option></select></div>
+    <div class="grupo"><span title="Quantas imagens parecidas mostrar">Resultados</span>
+      <div class="num"><button id="kMenos" aria-label="Menos resultados">−</button><input type="number" id="k" min="1" max="100" value="5" aria-label="Quantidade de resultados"><button id="kMais" aria-label="Mais resultados">+</button></div></div>
+
+    <div class="espaco"></div>
+    <div class="acoes">
+      <div class="estado">
+        <div class="status" id="status" role="status" aria-live="polite">…</div>
+        <button class="mini" id="btnIndexar" title="Calcula e guarda as descrições de todas as imagens da coleção"><svg class="ic2" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Indexar coleção</button>
+      </div>
+      <button class="pilula clara" id="btnEnviar" title="Escolher uma foto do computador (ou arraste para a tela)"><svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Enviar imagem</button>
+      <button class="pilula forte" id="btnConsultar" title="Buscar as imagens mais parecidas com a fruta escolhida"><svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Buscar</button>
+    </div>
+    <input type="file" id="arquivo" accept="image/*" hidden>
+  </header>
+  <div class="aviso" id="aviso"></div>
+
+  <!-- ================= PALCO ================= -->
+  <main class="palco" id="palco">
+    <div class="vazio">
+      <h1>Qual fruta<br>você <em>procura?</em></h1>
+      <p>Escolha uma fruta abaixo ou arraste uma foto.</p>
+    </div>
+    <div class="previa" id="previa">
+      <div class="chao"></div>
+      <div class="cena"><canvas id="gl"></canvas></div>
+      <div class="legenda3d"><b id="previaNome"></b><span>passe o mouse nas frutas</span></div>
+    </div>
+    <div class="resultados" id="grade"></div>
+  </main>
+
+  <!-- descritores numéricos (RF09) -->
+  <aside class="gaveta" id="gaveta">
+    <button class="x" id="fecharGaveta" aria-label="Fechar">×</button>
+    <h3>Descritores</h3><p>19 valores do objeto segmentado (forma, textura e cor)</p>
+    <table id="tabDescritores"></table>
+  </aside>
+
+  <!-- ================= DOCK DE FRUTAS (imagens de teste) ================= -->
+  <nav class="dock" id="exemplos"></nav>
+
+  <div class="soltar" id="soltar">Solte a imagem para buscar</div>
+</div>
+
+<!-- comparação em tela cheia -->
+<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Comparar imagens">
+  <div class="topo">
+    <div class="modo" id="zModo" role="group" aria-label="Modo de comparação">
+      <button data-m="lado" class="on" title="As duas imagens lado a lado"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg>Lado a lado</button>
+      <button data-m="revelar" title="Arraste a barra para revelar uma imagem sobre a outra"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M8 10l-2 2 2 2M16 10l2 2-2 2"/></svg>Revelar</button></div>
+    <span class="espaco"></span>
+    <div class="zctrl" title="Roda do mouse = zoom · arrastar = mover · duplo clique = reiniciar">
+      <button id="zMenos" aria-label="Diminuir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg></button><span class="nivel" id="zNivel">100%</span><button id="zMais" aria-label="Aumentar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button><button id="zReset" aria-label="Reiniciar zoom" title="Reiniciar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg></button></div>
+    <button id="zFechar" aria-label="Fechar (Esc)" title="Fechar (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="cmp-cena" id="cmpCena"></div>
+  <div class="tira" id="tira" role="group" aria-label="Escolher resultado para comparar"></div>
+</div>
+
+<script>
+// ---------- utilidades ----------
+const $ = (id) => document.getElementById(id);
+let arquivoSelecionado = null;   // File ou Blob que será enviado
+let ultimaResposta = null;
+
+// nomes das classes em português, sem a numeração do dataset ("Apple Red 1" -> "Maçã vermelha")
+const NOMES_PT = { "Apple Granny Smith": "Maçã verde", "Apple Red": "Maçã vermelha", "Avocado": "Abacate", "Banana": "Banana", "Clementine": "Clementina", "Lemon": "Limão-siciliano", "Limes": "Limão", "Orange": "Laranja", "Pear": "Pera", "Pineapple": "Abacaxi", "Strawberry": "Morango", "Tomato": "Tomate" };
+const ptNome = (c) => { const k = String(c || "").replace(/\s+\d+$/, ""); return NOMES_PT[k] || k; };
+async function chamar(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.detail || ("Erro " + r.status));
+  return dados;
+}
+let tAviso = 0;
+function aviso(txt, erro) { const a = $("aviso"); a.textContent = txt; a.className = "aviso on" + (erro ? " erro" : ""); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("on"), erro ? 5000 : 2600); }
+const ICONE_BUSCA = '<svg class="ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
+const tingir = (c) => $("tela").style.setProperty("--tom", c);
+
+// cor dominante da fruta (ignora o branco do fundo e os cinzas)
+function corDominante(img) {
+  return new Promise(res => {
+    const f = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 24;
+        const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24);
+        const d = g.getImageData(0, 0, 24, 24).data; let r = 0, gg = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          if (mx > 235 && mn > 225) continue;
+          if (mx - mn < 28) continue;
+          r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+        }
+        res(n ? `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)})` : "#f3f0e8");
+      } catch (e) { res("#f3f0e8"); }
+    };
+    img.complete && img.naturalWidth ? f() : img.addEventListener("load", f, { once: true });
+  });
+}
+
+
+// tira o fundo branco da foto (preenchimento a partir das bordas) -> a fruta flutua, sem caixa
+const cacheSF = new Map();
+// "abertura" morfológica da máscara da fruta: apaga o que é mais fino que 2r+1 pixels e está grudado nela (suporte preto da foto, cabinho, resto de sombra),
+// sem encolher o corpo da fruta. M: 1 = fruta, 0 = fundo (modificado no lugar).
+function cortarPontas(M, w, h) {
+  const larg = new Int32Array(h); let maxW = 0, ini = -1, fim = -1;
+  for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x++) c += M[y * w + x]; larg[y] = c; if (c > maxW) maxW = c; if (c > 0) { if (ini < 0) ini = y; fim = y; } }
+  if (ini < 0) return;
+  for (const dir of [1, -1]) {                                       // dir 1 = ponta de baixo, -1 = ponta de cima
+    let y = dir === 1 ? fim : ini, n = 0;
+    while (y >= ini && y <= fim && larg[y] <= 0.34 * maxW && n < 0.2 * h) { y -= dir; n++; }
+    if (n < 2 || y < ini || y > fim) continue;
+    const topoDoTrecho = y + dir, w1 = Math.max(1, larg[topoDoTrecho]), w2 = larg[y];
+    if (w2 >= 2.0 * w1) for (let k = 0, yy = dir === 1 ? fim : ini; k < n; k++, yy -= dir) for (let x = 0; x < w; x++) M[yy * w + x] = 0;   // salto brusco: era um suporte/cabinho, não a curva da fruta
+  }
+}
+function abrirMascara(M, w, h, r) {
+  const passe = (src, dst, n, m, passo, ini, modo) => {              // modo 0 = erosão, 1 = dilatação (janela quadrada 2r+1, separável)
+    const pref = new Int32Array(n + 1);
+    for (let l = 0; l < m; l++) {
+      for (let i = 0; i < n; i++) pref[i + 1] = pref[i] + src[ini(l) + i * passo];
+      for (let i = 0; i < n; i++) { const a = Math.max(0, i - r), b = Math.min(n - 1, i + r), c = pref[b + 1] - pref[a];
+        dst[ini(l) + i * passo] = modo === 0 ? (c === b - a + 1 && (b - a + 1 === 2 * r + 1 || a === 0 || b === n - 1) ? 1 : 0) : (c > 0 ? 1 : 0); }
+    }
+  };
+  const T = new Uint8Array(w * h);
+  for (const modo of [0, 1]) { passe(M, T, w, h, 1, l => l * w, modo); passe(T, M, h, w, w, l => l, modo); }
+}
+
+// fila: processa uma foto por vez e devolve o controle ao navegador entre elas (a página não trava no início nem ao trocar de fruta)
+let filaSF = Promise.resolve();
+const cede = () => (window.scheduler && scheduler.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0)));
+function semFundo(src) {
+  if (cacheSF.has(src)) return cacheSF.get(src);
+  const p = (filaSF = filaSF.then(cede).then(() => semFundoAgora(src)));
+  cacheSF.set(src, p); return p;
+}
+function semFundoAgora(src) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const k = im.naturalWidth < 260 ? 3 : 1, w = im.naturalWidth * k, h = im.naturalHeight * k, c = document.createElement("canvas"); c.width = w; c.height = h;   // fotos de 100 px: amplia 3x suavizado, para a borda não ficar serrilhada
+        const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
+        const id = g.getImageData(0, 0, w, h), d = id.data, fundo = new Uint8Array(w * h), fila = [];
+        const branco = (i) => { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; return Math.min(r, gg, b) > 226 && Math.max(r, gg, b) - Math.min(r, gg, b) < 34; };
+        const poe = (i) => { if (!fundo[i] && branco(i)) { fundo[i] = 1; fila.push(i); } };
+        for (let x = 0; x < w; x++) { poe(x); poe((h - 1) * w + x); } for (let y = 0; y < h; y++) { poe(y * w); poe(y * w + w - 1); }
+        while (fila.length) { const i = fila.pop(), x = i % w, y = (i / w) | 0; if (x > 0) poe(i - 1); if (x < w - 1) poe(i + 1); if (y > 0) poe(i - w); if (y < h - 1) poe(i + w); }
+        const M = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) M[i] = fundo[i] ? 0 : 1;
+        { let y0 = -1, y1 = -1; for (let y = 0; y < h && y1 < 0; y++) { /* acha o topo e a base da fruta */ } for (let y = 0; y < h; y++) { let t = 0; for (let x = 0; x < w; x++) t += M[y * w + x]; if (t) { if (y0 < 0) y0 = y; y1 = y; } }
+          const faixa = Math.max(3, Math.round((y1 - y0) * 0.07));     // sobra escura (suporte/sombra) nas pontas de cima e de baixo: só pixels pretos/cinza sem cor
+          for (let y = y0; y <= y1; y++) if (y - y0 < faixa || y1 - y < faixa) for (let x = 0; x < w; x++) { const i = y * w + x; if (M[i]) { const q = i * 4, mx = Math.max(d[q], d[q + 1], d[q + 2]); if (mx < 70 && mx - Math.min(d[q], d[q + 1], d[q + 2]) < 11) M[i] = 0; } } }
+        cortarPontas(M, w, h); abrirMascara(M, w, h, Math.max(2, Math.round(w * 0.042))); for (let i = 0; i < w * h; i++) if (!M[i]) fundo[i] = 1;
+        for (let i = 0; i < w * h; i++) {
+          if (fundo[i]) { d[i * 4 + 3] = 0; continue; }
+          const x = i % w, y = (i / w) | 0;
+          const viz = (x > 0 && fundo[i - 1]) || (x < w - 1 && fundo[i + 1]) || (y > 0 && fundo[i - w]) || (y < h - 1 && fundo[i + w]);
+          if (viz) { const mn = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); d[i * 4 + 3] = Math.round(Math.max(.4, Math.min(1, (255 - mn) / 70)) * 255); }
+        }
+        g.putImageData(id, 0, 0); res(c.toDataURL("image/png"));   // (medido: 0,7 ms por foto; toBlob é assíncrono e chegou a levar ~1 s com a página ocupada)
+      } catch (e) { res(src); }
+    };
+    im.onerror = () => res(src); im.decoding = "async"; im.src = src;
+  });
+}
+
+
+// ---------- prévia 3D de verdade (WebGL puro, sem bibliotecas) ----------
+// A silhueta da foto vira um sólido de revolução (perfil = largura de cada linha da foto),
+// a cor vem da própria foto projetada ao redor do sólido e a luz é calculada por pixel.
+const GL = { ok: false, malhas: new Map(), atual: null, ang: 0, t0: 0 };
+const M4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let v = 0; for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = v; } return o; },
+  persp(f, asp, n, fa) { const t = 1 / Math.tan(f / 2), o = new Float32Array(16); o[0] = t / asp; o[5] = t; o[10] = (fa + n) / (n - fa); o[11] = -1; o[14] = 2 * fa * n / (n - fa); return o; },
+  trans(x, y, z) { const o = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); return o; },
+  rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); },
+  rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); },
+};
+const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec2 aT; uniform mat4 uMVP; uniform mat4 uR; varying vec3 vN; varying vec2 vT; varying vec3 vV;
+void main(){ vN = (uR * vec4(aN,0.0)).xyz; vT = aT; vV = (uR * vec4(aP,1.0)).xyz; gl_Position = uMVP * vec4(aP,1.0); }`;
+const FS = `precision mediump float; uniform sampler2D uTex; varying vec3 vN; varying vec2 vT; varying vec3 vV;
+void main(){
+  vec3 n = normalize(vN); vec3 base = texture2D(uTex, vT).rgb;
+  vec3 L = normalize(vec3(-0.45, 0.65, 0.75)); vec3 Vv = vec3(0.0, 0.0, 1.0); vec3 H = normalize(L + Vv);
+  float dif = max(dot(n, L), 0.0); float esp = pow(max(dot(n, H), 0.0), 38.0);
+  float rim = pow(1.0 - max(dot(n, Vv), 0.0), 3.0);
+  vec3 cor = base * (0.40 + 0.78 * dif) + vec3(1.0) * esp * 0.30 + base * rim * 0.22;
+  gl_FragColor = vec4(cor, 1.0); }`;
+
+function iniciarGL() {
+  const cv = $("gl"); const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!gl) return false;
+  const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+  gl.useProgram(pr); gl.enable(gl.DEPTH_TEST);
+  GL.gl = gl; GL.pr = pr; GL.cv = cv; GL.loc = { P: gl.getAttribLocation(pr, "aP"), N: gl.getAttribLocation(pr, "aN"), T: gl.getAttribLocation(pr, "aT"), mvp: gl.getUniformLocation(pr, "uMVP"), r: gl.getUniformLocation(pr, "uR") };
+  const an = gl.getExtension("EXT_texture_filter_anisotropic"); GL.aniso = an ? Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0; GL.anExt = an;   // textura nítida em ângulo
+  cv.addEventListener("webglcontextlost", e => { e.preventDefault(); GL.ok = false; });
+  cv.addEventListener("webglcontextrestored", () => { GL.malhas.clear(); GL.ok = false; GL.cv = null; previaAtual = ""; if (iniciarGL() && GL.ultimo) mostrarPrevia(GL.ultimo.src, GL.ultimo.nome); });
+  GL.reduz = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  GL.ok = true; requestAnimationFrame(quadroGL); return true;
+}
+
+// foto recortada -> malha 3D (sólido de revolução) + textura cilíndrica
+function malhaDaFoto(src, nome) {
+  if (GL.malhas.has(src)) return GL.malhas.get(src);
+  const talo = /pineapple|abacaxi/i.test(nome || "") ? "abacaxi" : /\bapple|ma[cç]|\bpear|\bpera/i.test(nome || "") ? "marrom" : /tomato|tomate/i.test(nome || "") ? "verde" : "";
+  const p = new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const W = im.naturalWidth, Hh = im.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = Hh;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+      const px = g.getImageData(0, 0, W, Hh).data;
+      if (/banana/i.test(nome || "")) {      // banana: a revolução não serve (ela é curva) -> tubo curvo de 5 quinas, pintado com a cor média da foto
+        let sr = 0, sg = 0, sb = 0, sn = 0; for (let i = 0; i < W * Hh; i += 3) if (px[i * 4 + 3] > 200) { sr += px[i * 4]; sg += px[i * 4 + 1]; sb += px[i * 4 + 2]; sn++; }
+        let cor = sn > 50 ? [sr / sn, sg / sn, sb / sn] : [225, 195, 60];
+        if (Math.max(...cor) - Math.min(...cor) < 40) cor = [225, 195, 60];
+        cor = cor.map((x, i) => x * 0.35 + [236, 200, 48][i] * 0.65);      // clareia: a média da foto inclui sombras
+        const PASSO = 64, LADO = 40, ARC = 1.5, L = 1.9, Rc = L / ARC, R0 = 0.17, yoff = Rc * (1 + Math.cos(ARC / 2)) / 2;
+        const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        const bV = new Float32Array((PASSO + 1) * (LADO + 1) * 8), bI = new Uint16Array(PASSO * LADO * 6);
+        for (let k = 0; k <= PASSO; k++) {
+          const t = k / PASSO, ph = (t - 0.5) * ARC, px0 = Rc * Math.sin(ph), py0 = -Rc * Math.cos(ph) + yoff, Nx = Math.sin(ph), Ny = -Math.cos(ph);
+          const rad = R0 * Math.pow(Math.sin(Math.PI * t), 0.3) * (0.34 + 0.66 * sstep(0.02, 0.30, t)) * (1 - 0.12 * sstep(0.8, 1, t));
+          for (let j = 0; j <= LADO; j++) {
+            const th = j / LADO * Math.PI * 2, o = (k * (LADO + 1) + j) * 8, qn = 1 + 0.05 * Math.cos(5 * th), cx = Math.cos(th), sz = Math.sin(th);
+            bV[o] = px0 + rad * qn * cx * Nx; bV[o + 1] = py0 + rad * qn * cx * Ny; bV[o + 2] = rad * qn * sz;
+            bV[o + 3] = cx * Nx; bV[o + 4] = cx * Ny; bV[o + 5] = sz; bV[o + 6] = j / LADO; bV[o + 7] = t;
+          }
+        }
+        let qb = 0; for (let k = 0; k < PASSO; k++) for (let j = 0; j < LADO; j++) { const a2 = k * (LADO + 1) + j, b2 = a2 + LADO + 1; bI.set([a2, b2, a2 + 1, a2 + 1, b2, b2 + 1], qb); qb += 6; }
+        const TW = 256, TH = 256, tc = document.createElement("canvas"); tc.width = TW; tc.height = TH; const tg = tc.getContext("2d"), td = tg.createImageData(TW, TH), d = td.data;
+        const ruido = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+        for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+          const v = ty / (TH - 1), u = tx / TW, th = u * Math.PI * 2, od = (ty * TW + tx) * 4;
+          const fib = 0.93 + 0.14 * ruido(Math.floor(tx / 2), 0) * Math.sin(v * 40 + tx * 0.3) * 0.5 + 0.07 * ruido(tx, Math.floor(ty / 24));
+          const quina = 1 - 0.22 * Math.pow(Math.abs(Math.cos(2.5 * th)), 12);          // quinas ficam mais escuras (a casca tem cantos)
+          let c = cor.map(x => x * fib * quina);
+          const verde = 1 - sstep(0.02, 0.22, v);  c = c.map((x, i) => x + ([110, 120, 40][i] - x) * 0.55 * verde);   // lado do cabo: verde-oliva
+          const ponta = sstep(0.955, 0.985, v);    c = c.map((x, i) => x + ([45, 30, 18][i] - x) * ponta);             // ponta: marrom-escura
+          const cabo = 1 - sstep(0.006, 0.03, v);  c = c.map((x, i) => x + ([70, 58, 28][i] - x) * cabo);
+          const pinta = ruido(Math.floor(tx / 3), Math.floor(ty / 3)) > 0.985 ? 0.55 : 1; c = c.map(x => x * pinta);                  // pintinhas marrons
+          for (let ch = 0; ch < 3; ch++) d[od + ch] = Math.max(0, Math.min(255, c[ch])); d[od + 3] = 255;
+        }
+        tg.putImageData(td, 0, 0);
+        return res({ vista: null, V: bV, I: bI, tc, haste: null, camZ: -3.7, camY: 0.0 });
+      }
+      // 1) perfil: para cada linha, borda esquerda/direita da fruta
+      let top = -1, bot = -1; const L = new Array(Hh).fill(null);
+      for (let y = 0; y < Hh; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 110) { if (a < 0) a = x; b = x; } if (a >= 0) { L[y] = [a, b]; if (top < 0) top = y; bot = y; } }
+      if (top < 0 || bot - top < 4) return rej("sem fruta");
+      let n = bot - top + 1; let rr = [], cc = [];
+      for (let k = 0; k < n; k++) { const [a, b] = L[top + k] || L[top + k - 1] || [0, 0]; rr.push((b - a + 1) / 2); cc.push((a + b) / 2); }
+      const suav = (v, vezes) => { for (let t = 0; t < vezes; t++) v = v.map((_, i) => (v[Math.max(0, i - 1)] + 2 * v[i] + v[Math.min(v.length - 1, i + 1)]) / 4); return v; };
+      rr = suav(rr, 7); cc = suav(cc, 4);
+      {                                    // corta as pontas finas da silhueta (resto de cabinho/suporte); o domo (e talo/covinha, nas frutas que têm) é desenhado no lugar
+        const rmax = Math.max(...rr), lim = (talo === "abacaxi" ? 0.64 : talo ? 0.46 : 0.36) * rmax; let i0 = 0, i1 = rr.length - 1;
+        while (i0 < i1 && rr[i0] < lim) i0++; while (i1 > i0 && rr[i1] < lim) i1--;
+        if (i1 - i0 > 10) { rr = rr.slice(i0, i1 + 1); cc = cc.slice(i0, i1 + 1); top += i0; n = rr.length; }
+      }
+      const eixo = cc.reduce((a, b) => a + b, 0) / n;                 // eixo vertical da fruta
+      // 2) malha: anéis de revolução + tampas
+      const ANEL = 56, SEG = 72, esc = 1.6 / Math.max(2 * Math.max(...rr), n);    // cabe numa caixa de 1,6
+      const perfil = []; // [raio, altura, v]
+      const r0 = rr[0] * esc, r1 = rr[n - 1] * esc, hT = (n / 2) * esc, hB = (n / 2 - (n - 1)) * esc, CAP = 7;
+      for (let c = 0; c <= CAP; c++) { const ph = (c / (CAP + 1)) * Math.PI / 2; const cov = talo === "marrom" ? r0 * 0.30 * Math.pow(Math.cos(ph), 6) * 0.95 : 0; perfil.push([r0 * Math.sin(ph), hT + r0 * 0.30 * Math.cos(ph) - cov, 0]); }   // domo do topo (com covinha se tem talo)
+      for (let k = 0; k < ANEL; k++) { const f = k / (ANEL - 1), i = Math.min(n - 1, Math.round(f * (n - 1))); perfil.push([rr[i] * esc, (n / 2 - f * (n - 1)) * esc, f]); }
+      for (let c = CAP; c >= 0; c--) { const ph = (c / (CAP + 1)) * Math.PI / 2; perfil.push([r1 * Math.sin(ph), hB - r1 * 0.30 * Math.cos(ph), 1]); }   // domo da base
+      const NR = perfil.length, V = new Float32Array(NR * (SEG + 1) * 8);
+      for (let i = 0; i < NR; i++) {
+        const a = perfil[Math.max(0, i - 3)], b = perfil[Math.min(NR - 1, i + 3)];
+        let nr = -(b[1] - a[1]), nh = (b[0] - a[0]); const m = Math.hypot(nr, nh) || 1; nr /= m; nh /= m;
+        for (let j = 0; j <= SEG; j++) {
+          const th = j / SEG * Math.PI * 2, o = (i * (SEG + 1) + j) * 8;
+          V[o] = perfil[i][0] * Math.sin(th); V[o + 1] = perfil[i][1]; V[o + 2] = perfil[i][0] * Math.cos(th);
+          V[o + 3] = nr * Math.sin(th); V[o + 4] = nh; V[o + 5] = nr * Math.cos(th);
+          V[o + 6] = j / SEG; V[o + 7] = 1 - perfil[i][2];
+        }
+      }
+      const I = new Uint16Array((NR - 1) * SEG * 6); let q = 0;
+      for (let i = 0; i < NR - 1; i++) for (let j = 0; j < SEG; j++) { const a = i * (SEG + 1) + j, b = a + SEG + 1; I.set([a, b, a + 1, a + 1, b, b + 1], q); q += 6; }
+      // 3) textura: ponto do sólido em (ângulo, linha) <- pixel da foto em x = eixo + r·sen(ângulo)
+      const TW = 512, TH = 256, tc = document.createElement("canvas"); tc.width = TW; tc.height = TH;
+      const tg = tc.getContext("2d"), td = tg.createImageData(TW, TH), d = td.data;
+      const amostra = (fx, fy) => { fx = Math.max(0, Math.min(W - 1.001, fx)); fy = Math.max(0, Math.min(Hh - 1.001, fy)); const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, o = (y0 * W + x0) * 4, o2 = o + W * 4; const r = [0, 0, 0];
+        for (let ch = 0; ch < 3; ch++) r[ch] = (px[o + ch] * (1 - ax) + px[o + 4 + ch] * ax) * (1 - ay) + (px[o2 + ch] * (1 - ax) + px[o2 + 4 + ch] * ax) * ay; return r; };
+      const T = new Float32Array(TW * TH * 3);
+      for (let ty = 0; ty < TH; ty++) {
+        const f = Math.min(0.90, Math.max(0.10, ty / (TH - 1))), k = Math.min(n - 1, f * (n - 1)), k0 = k | 0, k1 = Math.min(n - 1, k0 + 1), w = k - k0;
+        const r = (rr[k0] * (1 - w) + rr[k1] * w) * 0.93, ce = cc[k0] * (1 - w) + cc[k1] * w, fy = top + k;
+        for (let tx = 0; tx < TW; tx++) { const th = tx / TW * Math.PI * 2, col = amostra(ce + r * Math.sin(th), fy), o = (ty * TW + tx) * 3; T[o] = col[0]; T[o + 1] = col[1]; T[o + 2] = col[2]; }
+      }
+      // tira a luz/sombra que já vem na foto (a luz do 3D é calculada de novo): fica a cor da linha + o detalhe fino
+      const media = new Float32Array(TH * 3), low = new Float32Array(TW * TH * 3), RAIO = 56;
+      for (let ty = 0; ty < TH; ty++) for (let ch = 0; ch < 3; ch++) {
+        let soma = 0, cnt = 0; for (let tx = 0; tx < TW; tx++) { if (Math.cos(tx / TW * Math.PI * 2) > 0.35) { soma += T[(ty * TW + tx) * 3 + ch]; cnt++; } } media[ty * 3 + ch] = soma / cnt;
+        let acc = 0; for (let t = -RAIO; t <= RAIO; t++) acc += T[(ty * TW + ((t + TW) % TW)) * 3 + ch];
+        for (let tx = 0; tx < TW; tx++) { low[(ty * TW + tx) * 3 + ch] = acc / (2 * RAIO + 1); acc += T[(ty * TW + ((tx + RAIO + 1) % TW)) * 3 + ch] - T[(ty * TW + ((tx - RAIO + TW) % TW)) * 3 + ch]; }
+      }
+      const mSuave = new Float32Array(TH * 3); for (let ty = 0; ty < TH; ty++) for (let ch = 0; ch < 3; ch++) { let a2 = 0, c2 = 0; for (let t = -6; t <= 6; t++) { const y2 = Math.max(0, Math.min(TH - 1, ty + t)); a2 += media[y2 * 3 + ch]; c2++; } mSuave[ty * 3 + ch] = a2 / c2; }
+      for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+        const peso = Math.pow(Math.abs(Math.cos(tx / TW * Math.PI * 2)), 0.8), o = (ty * TW + tx) * 3, od = (ty * TW + tx) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          const base = mSuave[ty * 3 + ch] * 0.72 + low[o + ch] * 0.28, alto = Math.max(0.55, Math.min(1.28, T[o + ch] / Math.max(low[o + ch], 12)));
+          d[od + ch] = Math.max(0, Math.min(255, base * (1 + (alto - 1) * peso)));
+        }
+        d[od + 3] = 255;
+      }
+      tg.putImageData(td, 0, 0); suavizarTopo(tc, talo === "abacaxi" ? 0.16 : 0.14, talo === "abacaxi");
+      let haste = null;
+      if (talo === "abacaxi") {                                     // coroa: folhas longas, largas e quase de pé, em espiral cerrada (as de fora arqueiam)
+        const Hf = n * esc, yb = hT + r0 * 0.30 * 0.55 - r0 * 0.25, SEG = 12;
+        const camadas = [{ n: 12, L: 0.44, out: 0.62, o0: 0.50, w: 0.155, off: 0.30 }, { n: 13, L: 0.64, out: 0.40, o0: 0.34, w: 0.165, off: 0.00 }, { n: 10, L: 0.80, out: 0.22, o0: 0.18, w: 0.165, off: 0.50 }, { n: 7, L: 0.90, out: 0.08, o0: 0.04, w: 0.150, off: 0.25 }];
+        const verts = [], idx = []; let base = 0;
+        camadas.forEach((cm, ci) => { for (let i = 0; i < cm.n; i++) {
+          const al = ((i + cm.off) / cm.n) * Math.PI * 2 + Math.sin(i * 12.9898 + ci) * 0.10, rx = Math.sin(al), rz = Math.cos(al), tx = Math.cos(al), tz = -Math.sin(al);
+          const Lm = cm.L * Hf * (0.90 + 0.18 * Math.abs(Math.sin(i * 7.31 + ci * 3))), wm = cm.w * Hf * (0.92 + 0.16 * Math.abs(Math.sin(i * 3.7 + ci)));
+          const C = []; for (let k = 0; k <= SEG; k++) { const t = k / SEG, o = cm.o0 * r0 + Lm * (cm.out * t + 0.28 * cm.out * t * t), h = Lm * t * (1 - 0.14 * t * (0.4 + cm.out));
+            C.push([rx * o, yb + h, rz * o, wm * Math.pow(Math.sin(Math.PI * Math.min(1, 0.14 + 0.86 * t)), 0.75)]); }
+          for (let k = 0; k <= SEG; k++) { const c = C[k], d1 = C[Math.min(SEG, k + 1)], d0 = C[Math.max(0, k - 1)], dx = d1[0] - d0[0], dy = d1[1] - d0[1], dz = d1[2] - d0[2];
+            let nx = tz * dy, ny = dz * tx - dx * tz, nz = -tx * dy; const ml = Math.hypot(nx, ny, nz) || 1; nx /= ml; ny /= ml; nz /= ml; if (nx * rx + nz * rz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+            const dobra = c[3] * 0.16;                                   // nervura central levemente saliente: dá o sombreado em V da folha
+            verts.push(c[0] - tx * c[3] * 0.5, c[1], c[2] - tz * c[3] * 0.5, nx - tx * 0.5, ny, nz - tz * 0.5, 0.5, k / SEG,
+                       c[0] + nx * dobra, c[1] + ny * dobra, c[2] + nz * dobra, nx, ny, nz, 0.5, k / SEG,
+                       c[0] + tx * c[3] * 0.5, c[1], c[2] + tz * c[3] * 0.5, nx + tx * 0.5, ny, nz + tz * 0.5, 0.5, k / SEG); }
+          for (let k = 0; k < SEG; k++) { const a2 = base + k * 3; idx.push(a2, a2 + 1, a2 + 3, a2 + 1, a2 + 4, a2 + 3, a2 + 1, a2 + 2, a2 + 4, a2 + 2, a2 + 5, a2 + 4); } base += (SEG + 1) * 3; } });
+        const hc = document.createElement("canvas"); hc.width = 4; hc.height = 16; const hg = hc.getContext("2d"), gr = hg.createLinearGradient(0, 16, 0, 0);
+        gr.addColorStop(0, "#5b8236"); gr.addColorStop(0.5, "#8aab4e"); gr.addColorStop(1, "#bccb78"); hg.fillStyle = gr; hg.fillRect(0, 0, 4, 16);
+        haste = { V: new Float32Array(verts), I: new Uint16Array(idx), tc: hc };
+      } else if (talo) {                                            // talo: tubo fino e levemente curvo, plantado na covinha
+        const maxR = Math.max(...rr) * esc, PASSOS = 10, LADO = 14, comp = maxR * (talo === "marrom" ? 0.50 : 0.22), rs = maxR * (talo === "marrom" ? 0.050 : 0.11), yb = hT + r0 * 0.30 * 0.05 - r0 * 0.10, curva = maxR * 0.12;
+        const HV = new Float32Array((PASSOS + 1) * (LADO + 1) * 8), HI = new Uint16Array(PASSOS * LADO * 6);
+        for (let k = 0; k <= PASSOS; k++) { const t = k / PASSOS, cx2 = curva * t * t, y2 = yb + t * comp, rad = rs * (1 + 0.9 * Math.pow(1 - t, 5)) * (1 - 0.25 * t);
+          for (let j = 0; j <= LADO; j++) { const th = j / LADO * Math.PI * 2, o = (k * (LADO + 1) + j) * 8;
+            HV[o] = cx2 + rad * Math.sin(th); HV[o + 1] = y2; HV[o + 2] = rad * Math.cos(th); HV[o + 3] = Math.sin(th); HV[o + 4] = 0.15; HV[o + 5] = Math.cos(th); HV[o + 6] = 0.5; HV[o + 7] = 0.5; } }
+        let qq = 0; for (let k = 0; k < PASSOS; k++) for (let j = 0; j < LADO; j++) { const a2 = k * (LADO + 1) + j, b2 = a2 + LADO + 1; HI.set([a2, b2, a2 + 1, a2 + 1, b2, b2 + 1], qq); qq += 6; }
+        const hc = document.createElement("canvas"); hc.width = hc.height = 4; const hg = hc.getContext("2d"); hg.fillStyle = talo === "marrom" ? "#6b4423" : "#4a8a2c"; hg.fillRect(0, 0, 4, 4);
+        haste = { V: HV, I: HI, tc: hc };
+      }
+      res({ vista: { px, W, Hh, top, n, rr, cc }, cortar: talo === "abacaxi" ? 0.64 : talo ? 0.46 : 0.36, abacaxi: talo === "abacaxi", V, I, tc, haste, camZ: talo === "abacaxi" ? -7.0 : -3.9, camY: talo === "abacaxi" ? -0.78 : -0.08 });
+    };
+    im.onerror = () => rej("erro ao carregar"); im.src = src;
+  });
+  GL.malhas.set(src, p); return p;
+}
+function enviarMalha(m) {
+  if (m.gpu) return m.gpu; const gl = GL.gl;
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, m.V, gl.STATIC_DRAW);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.I, gl.STATIC_DRAW);
+  const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.tc);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (GL.aniso) gl.texParameterf(gl.TEXTURE_2D, GL.anExt.TEXTURE_MAX_ANISOTROPY_EXT, GL.aniso);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return (m.gpu = { vb, ib, tx, n: m.I.length });
+}
+function quadroGL(t) {
+  requestAnimationFrame(quadroGL);
+  if (!GL.ok || !GL.atual || document.hidden || $("palco").classList.contains("com-resultado")) { GL.t0 = 0; return; }
+  const gl = GL.gl, cv = GL.cv, dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  GL.ang += Math.min(50, GL.t0 ? (t - GL.t0) : 16) * (GL.reduz ? 0.0002 : 0.00085); GL.t0 = t;     // limita o passo: ao voltar de outra aba a fruta não "pula"
+  const R = M4.mul(M4.rotX(0.30), M4.rotY(GL.ang));
+  const MVP = M4.mul(M4.persp(0.62, w / h, 0.1, 20), M4.mul(M4.trans(0, GL.atual.camY, GL.atual.camZ), R));
+  gl.uniformMatrix4fv(GL.loc.mvp, false, MVP); gl.uniformMatrix4fv(GL.loc.r, false, R);
+  for (const parte of [GL.atual, GL.atual.haste]) { if (!parte) continue; const g = enviarMalha(parte);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
+  if (GL.ligada !== g) { GL.ligada = g; const S = 32; gl.enableVertexAttribArray(GL.loc.P); gl.vertexAttribPointer(GL.loc.P, 3, gl.FLOAT, false, S, 0);
+    gl.enableVertexAttribArray(GL.loc.N); gl.vertexAttribPointer(GL.loc.N, 3, gl.FLOAT, false, S, 12);
+    gl.enableVertexAttribArray(GL.loc.T); gl.vertexAttribPointer(GL.loc.T, 2, gl.FLOAT, false, S, 24); }
+  gl.bindTexture(gl.TEXTURE_2D, g.tx); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_SHORT, 0); }
+}
+
+// ---------- textura contínua: várias fotos da mesma fruta (ângulos diferentes) costuradas ao redor do sólido ----------
+const sup = (v, vezes) => { for (let t = 0; t < vezes; t++) v = v.map((_, i) => (v[Math.max(0, i - 1)] + 2 * v[i] + v[Math.min(v.length - 1, i + 1)]) / 4); return v; };
+// abacaxi: as linhas de cima da textura convergem no polo e viram riscos; troca por uma cor lisa verde-oliva que casa com a coroa
+function suavizarTopo(cv, fr, espelho) {   // topo = ÚLTIMAS linhas da textura (v = 1 - f), base = primeiras. Perto dos polos a textura só repete a borda da foto (riscos).
+  // espelho (abacaxi): refaz com um espelho da faixa vizinha (mantém as escamas). Demais frutas: vai esmaecendo para a cor média da linha (sem riscos nem costura).
+  const W = cv.width, H = cv.height, g = cv.getContext("2d", { willReadFrequently: true }), id = g.getImageData(0, 0, W, H), d = id.data, orig = new Uint8ClampedArray(d), n = Math.round(H * (fr || 0.14)), dx = Math.round(W * 0.27);
+  const media = (y) => { const m = [0, 0, 0]; for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) m[c] += orig[(y * W + x) * 4 + c] / W; return m; };
+  for (const [polo, lim, passo] of [[H - 1, H - 1 - n, -1], [0, n, 1]]) {
+    const mc = media(lim);
+    for (let k = 0; k < n; k++) { const y = polo + passo * k * -1 * -1, ys = polo - passo * -1 * (2 * n - k) * -1;
+      const yy = passo < 0 ? H - 1 - k : k, ysrc = passo < 0 ? H - 1 - (2 * n - k) : 2 * n - k, w = Math.min(1, Math.pow(1 - k / n, 0.8) * 1.05);
+      for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) { const o = (yy * W + x) * 4 + c;
+        d[o] = espelho ? orig[(ysrc * W + (x + dx) % W) * 4 + c] : orig[o] * (1 - w) + mc[c] * w; } }
+  }
+  g.putImageData(id, 0, 0);
+}
+function vistaDaImagem(im, cortar) {
+  const W = im.naturalWidth, Hh = im.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = Hh;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, W, Hh).data;
+  let top = -1, bot = -1; const L = new Array(Hh).fill(null);
+  for (let y = 0; y < Hh; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 110) { if (a < 0) a = x; b = x; } if (a >= 0) { L[y] = [a, b]; if (top < 0) top = y; bot = y; } }
+  if (top < 0 || bot - top < 8) return null;
+  let n = bot - top + 1, rr = [], cc = [];
+  for (let k = 0; k < n; k++) { const [a, b] = L[top + k] || L[top + k - 1] || [0, 0]; rr.push((b - a + 1) / 2); cc.push((a + b) / 2); }
+  rr = sup(rr, 7); cc = sup(cc, 4);
+  if (cortar) { const rmax = Math.max(...rr), lim = (cortar === true ? 0.46 : cortar) * rmax; let i0 = 0, i1 = rr.length - 1; while (i0 < i1 && rr[i0] < lim) i0++; while (i1 > i0 && rr[i1] < lim) i1--;
+    if (i1 - i0 > 10) { rr = rr.slice(i0, i1 + 1); cc = cc.slice(i0, i1 + 1); top += i0; n = rr.length; } }
+  return { px, W, Hh, top, n, rr, cc };
+}
+const assinatura = (v) => Array.from({ length: 24 }, (_, i) => v.rr[Math.min(v.n - 1, Math.round(i / 23 * (v.n - 1)))] / v.n);
+function carregarImg(u) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = u; }); }
+const vistasCache = new Map();
+async function melhorarTextura(m, classe) {
+  if (m.vistasFeitas || !m.vista) return; m.vistasFeitas = true;
+  const ainda = () => GL.atual === m;                                        // se o usuário já trocou de fruta, para de gastar CPU
+  try {
+    let lista = vistasCache.get(classe); if (!lista) { lista = chamar("/vistas/" + encodeURIComponent(classe)); vistasCache.set(classe, lista); }
+    const urls = await lista, ref = assinatura(m.vista), cand = [];
+    for (const u of urls) { if (!ainda()) { m.vistasFeitas = false; return; } await cede(); try { const im = await carregarImg(await semFundo(u)), v = vistaDaImagem(im, m.cortar); if (!v) continue;
+      const a = assinatura(v), dist = a.reduce((s, x, i) => s + Math.abs(x - ref[i]), 0); if (dist > 0.0005) cand.push({ v, dist }); } catch (e) {} }
+    cand.sort((x, y) => x.dist - y.dist);                                   // as fotos de silhueta mais parecida (mesma pose, outro ângulo)
+    const base = [{ ...m.vista, esp: 1 }, ...cand.slice(0, 3).map(c => ({ ...c.v, esp: 1 }))];
+    if (base.length < 2) return;
+    const vistas = base.slice(); for (let i = 0; vistas.length < 4; i++) vistas.push({ ...base[(i + 1) % base.length], esp: -1 });   // completa com cópias espelhadas
+    vistas.forEach((v, i) => v.yaw = i * Math.PI * 2 / vistas.length);
+    if (!ainda()) { m.vistasFeitas = false; return; } await cede();
+    const tc = texturaPanoramica(vistas); suavizarTopo(tc, m.abacaxi ? 0.16 : 0.14, m.abacaxi);
+    m.tc = tc; const gl = GL.gl;
+    if (m.gpu) { gl.bindTexture(gl.TEXTURE_2D, m.gpu.tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc); gl.generateMipmap(gl.TEXTURE_2D); }
+  } catch (e) { console.warn("TEXERR", e); }
+}
+function texturaPanoramica(vistas) {
+  const TW = 512, TH = 256, T = new Float32Array(TW * TH * 3);
+  const amostra = (v, fx, fy) => { fx = Math.max(0, Math.min(v.W - 1.001, fx)); fy = Math.max(0, Math.min(v.Hh - 1.001, fy)); const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, o = (y0 * v.W + x0) * 4, o2 = o + v.W * 4, p = v.px, r = [0, 0, 0];
+    for (let ch = 0; ch < 3; ch++) r[ch] = (p[o + ch] * (1 - ax) + p[o + 4 + ch] * ax) * (1 - ay) + (p[o2 + ch] * (1 - ax) + p[o2 + 4 + ch] * ax) * ay; return r; };
+  for (let ty = 0; ty < TH; ty++) {
+    const f = Math.min(0.90, Math.max(0.10, ty / (TH - 1)));
+    const dados = vistas.map(v => { const k = Math.min(v.n - 1, f * (v.n - 1)), k0 = k | 0, k1 = Math.min(v.n - 1, k0 + 1), w = k - k0; return { r: (v.rr[k0] * (1 - w) + v.rr[k1] * w) * 0.93, ce: v.cc[k0] * (1 - w) + v.cc[k1] * w, fy: v.top + k }; });
+    for (let tx = 0; tx < TW; tx++) {
+      const th = tx / TW * Math.PI * 2; let sr = 0, sg = 0, sb = 0, sw = 0;
+      for (let q = 0; q < vistas.length; q++) { const cs = Math.cos(th - vistas[q].yaw); if (cs <= 0.02) continue; const w = Math.pow(cs, 5), d = dados[q], col = amostra(vistas[q], d.ce + vistas[q].esp * d.r * Math.sin(th - vistas[q].yaw), d.fy); sr += col[0] * w; sg += col[1] * w; sb += col[2] * w; sw += w; }
+      const o = (ty * TW + tx) * 3; T[o] = sr / sw; T[o + 1] = sg / sw; T[o + 2] = sb / sw;
+    }
+  }
+  // tira a luz "assada" de cada foto: sobra a cor local e o detalhe fino (a luz é do 3D)
+  const low = new Float32Array(TW * TH * 3), RAIO = 40, media = new Float32Array(TH * 3);
+  for (let ty = 0; ty < TH; ty++) for (let ch = 0; ch < 3; ch++) {
+    let acc = 0, soma = 0; for (let tx = 0; tx < TW; tx++) soma += T[(ty * TW + tx) * 3 + ch]; media[ty * 3 + ch] = soma / TW;
+    for (let t = -RAIO; t <= RAIO; t++) acc += T[(ty * TW + ((t + TW) % TW)) * 3 + ch];
+    for (let tx = 0; tx < TW; tx++) { low[(ty * TW + tx) * 3 + ch] = acc / (2 * RAIO + 1); acc += T[(ty * TW + ((tx + RAIO + 1) % TW)) * 3 + ch] - T[(ty * TW + ((tx - RAIO + TW) % TW)) * 3 + ch]; }
+  }
+  const mS = new Float32Array(TH * 3); for (let ty = 0; ty < TH; ty++) for (let ch = 0; ch < 3; ch++) { let a2 = 0; for (let t = -6; t <= 6; t++) a2 += media[Math.max(0, Math.min(TH - 1, ty + t)) * 3 + ch]; mS[ty * 3 + ch] = a2 / 13; }
+  const tc = document.createElement("canvas"); tc.width = TW; tc.height = TH; const tg = tc.getContext("2d"), td = tg.createImageData(TW, TH), d = td.data;
+  for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) { const o = (ty * TW + tx) * 3, od = (ty * TW + tx) * 4;
+    for (let ch = 0; ch < 3; ch++) { const lum = low[o + ch], base = mS[ty * 3 + ch] * 0.55 + lum * 0.45, alto = Math.max(0.55, Math.min(1.7, T[o + ch] / Math.max(lum, 12))); d[od + ch] = Math.max(0, Math.min(255, base * alto)); }
+    d[od + 3] = 255; }
+  tg.putImageData(td, 0, 0); return tc;
+}
+
+let previaAtual = "";
+async function mostrarPrevia(src, nome, cor) {
+  if (src === previaAtual) return; previaAtual = src; GL.ultimo = { src, nome };
+  $("previaNome").textContent = ptNome(nome);
+  if (cor) tingir(cor);
+  if (!GL.ok && !iniciarGL()) return;
+  try { const m = await malhaDaFoto(src, nome); if (src !== previaAtual) return; GL.atual = m; } catch (e) { return; }
+  const p = $("previa"); p.classList.remove("troca"); void p.offsetWidth; p.classList.add("troca");
+  melhorarTextura(GL.atual, nome);
+}
+
+// ---------- controles ----------
+let tBusca = 0;
+const buscarDepois = () => { if (arquivoSelecionado) { clearTimeout(tBusca); tBusca = setTimeout(consultar, 260); } };
+document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-checked", b.classList.contains("on") ? "true" : "false"));
+// indicador deslizante: um único "botão branco" que anda até a opção escolhida
+const posicionaSeg = (seg) => { const on = seg.querySelector("button.on"), ind = seg.querySelector(".ind"); if (!on || !ind || !on.offsetWidth) return; ind.style.width = on.offsetWidth + "px"; ind.style.transform = `translateX(${on.offsetLeft}px)`; };
+document.querySelectorAll(".seg").forEach(seg => { const ind = document.createElement("i"); ind.className = "ind"; seg.prepend(ind); posicionaSeg(seg); requestAnimationFrame(() => { posicionaSeg(seg); requestAnimationFrame(() => seg.classList.add("anima")); }); });
+window.addEventListener("resize", () => document.querySelectorAll(".seg").forEach(posicionaSeg));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => document.querySelectorAll(".seg").forEach(posicionaSeg));
+document.querySelectorAll(".seg").forEach(seg => {
+  seg.querySelectorAll("button").forEach(b => b.onclick = () => {
+    seg.querySelectorAll("button").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); });
+    b.classList.add("on"); b.setAttribute("aria-checked", "true"); posicionaSeg(seg);
+    $(seg.dataset.alvo).value = b.dataset.v;
+    buscarDepois();
+  });
+});
+const mudaK = (d) => { $("k").value = Math.max(1, Math.min(100, (+$("k").value || 5) + d)); buscarDepois(); };
+$("kMenos").onclick = () => mudaK(-1); $("kMais").onclick = () => mudaK(1);
+$("k").onchange = buscarDepois;
+
+// ---------- status e indexação (RF01) ----------
+const ICO_REF = '<svg class="ic2" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/></svg>', ICO_DB = '<svg class="ic2" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>', ICO_IMG = '<svg class="ic2" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M21 16l-5-5-8 8"/></svg>';
+async function atualizarStatus() {
+  const s = await chamar("/status");
+  const ponto = (n) => `<i class="${n ? "ok" : ""}"></i>`, tt = (n, nome) => n ? `${nome}: ${n} imagens indexadas` : `${nome}: ainda não indexado — clique em Indexar coleção`;
+  $("status").innerHTML = `<span title="Imagens na coleção">${ICO_IMG}<b>${s.imagens_na_colecao}</b><span class="rot"> imagens</span></span><span title="${tt(s.indexado.tradicional, "Tradicional")}">${ponto(s.indexado.tradicional)}Tradicional</span><span title="${tt(s.indexado.profunda, "DINOv2")}">${ponto(s.indexado.profunda)}DINOv2</span>`;
+  const tudo = s.indexado.tradicional && s.indexado.profunda; $("btnIndexar").innerHTML = tudo ? ICO_REF + "Reindexar" : ICO_DB + "Indexar coleção"; $("btnIndexar").classList.toggle("destaque", !tudo);
+}
+$("btnIndexar").onclick = async () => {
+  $("btnIndexar").disabled = true; $("btnIndexar").innerHTML = '<span class="spin"></span>Indexando…';
+  aviso("Indexando a coleção. A abordagem profunda leva cerca de 1 minuto em CPU.");
+  try {
+    const r = await chamar("/indexar", { method: "POST" });
+    aviso(`${r.total_imagens} imagens, ${r.total_classes} classes — ` + Object.entries(r.tempos_s).map(([ab, t]) => `${ab}: ${t.toFixed(1)} s`).join(" · "));
+    await atualizarStatus();
+  } catch (e) { aviso("Erro: " + e.message, true); }
+  $("btnIndexar").disabled = false; atualizarStatus();
+};
+
+// ---------- imagem de consulta: dock, upload e arrastar-soltar (RF08) ----------
+function definirArquivo(f) { arquivoSelecionado = f; document.querySelectorAll(".ex").forEach(e => e.classList.remove("sel")); if (typeof repouso === "function") repouso(); }
+$("btnEnviar").onclick = () => $("arquivo").click();
+$("arquivo").onchange = (ev) => { const f = ev.target.files[0]; if (f) { definirArquivo(f); consultar(); } ev.target.value = ""; };
+let nArrasto = 0;
+window.addEventListener("dragenter", e => { e.preventDefault(); nArrasto++; $("soltar").classList.add("on"); });
+window.addEventListener("dragleave", e => { e.preventDefault(); if (--nArrasto <= 0) { nArrasto = 0; $("soltar").classList.remove("on"); } });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => { e.preventDefault(); nArrasto = 0; $("soltar").classList.remove("on"); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith("image/")) { definirArquivo(f); consultar(); } });
+
+async function carregarExemplos() {
+  const lista = await chamar("/exemplos");
+  const dock = $("exemplos");
+  lista.forEach((ex, i) => {
+    if (i && lista[i - 1].classe !== ex.classe && false) dock.insertAdjacentHTML("beforeend", '<div class="sep"></div>');
+    const d = document.createElement("div"); d.className = "ex"; d.tabIndex = 0; d.setAttribute("role", "button"); d.setAttribute("aria-label", "Buscar imagens parecidas com " + ptNome(ex.classe));
+    d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); d.click(); } };
+    const img = document.createElement("img"); img.src = encodeURI(ex.url); img.draggable = false;
+    semFundo(img.src).then(u => { img.dataset.orig = img.src; img.src = u; });
+    const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = ptNome(ex.classe);
+    d.append(img, nome);
+    d.onclick = async () => {
+      const f = new File([await (await fetch(img.dataset.orig || img.src)).blob()], ex.nome, { type: "image/jpeg" });
+      definirArquivo(f); d.classList.add("sel"); repouso();
+      corDominante(img).then(tingir);
+      consultar();
+    };
+    d._previa = async () => { const cor = await corDominante(img); mostrarPrevia(img.src, ex.classe, cor); };
+    d.addEventListener("focus", d._previa);
+    d.addEventListener("mouseenter", d._previa);
+    dock.appendChild(d);
+  });
+  const primeira = dock.querySelector(".ex img"); if (primeira) semFundo(primeira.dataset.orig || primeira.src).then(u => mostrarPrevia(u, lista[0].classe));
+  // lupa do dock: as frutas perto do mouse crescem, como no macOS
+  ITENS = [...dock.querySelectorAll(".ex")];
+  const ESC_MAX = 2.35;   // tamanho da fruta bem debaixo do mouse
+  const poe = (it, esc) => it.firstChild.style.transform = esc > 1 ? `scale(${esc.toFixed(3)}) translateY(${(-(esc - 1) * 4).toFixed(1)}px)` : "";
+  // centros das frutas medidos uma vez (o item é um contêiner fixo; só a imagem dentro dele cresce) -> o movimento do mouse não força recálculo de layout
+  let centros = [], xMouse = 0, agendado = false;
+  const medir = () => { centros = ITENS.map(it => { const r = it.getBoundingClientRect(); return r.left + r.width / 2; }); };
+  const quadroDock = () => {
+    agendado = false; if (!sobreDock) return;
+    let foco = -1, dmin = 1e9;
+    for (let i = 0; i < ITENS.length; i++) {
+      const d = Math.abs(xMouse - centros[i]);
+      poe(ITENS[i], 1 + 1.35 * Math.pow(Math.max(0, 1 - d / 150), 2));
+      if (d < dmin) { dmin = d; foco = i; }
+    }
+    for (let i = 0; i < ITENS.length; i++) ITENS[i].classList.toggle("foco", i === foco);
+  };
+  dock.addEventListener("mouseenter", medir);
+  window.addEventListener("resize", medir);
+  dock.addEventListener("mousemove", ev => {
+    if (!sobreDock || !centros.length) medir();
+    sobreDock = true; xMouse = ev.clientX;
+    if (!agendado) { agendado = true; requestAnimationFrame(quadroDock); }                 // no máximo uma atualização por quadro
+  });
+  dock.addEventListener("mouseleave", () => { sobreDock = false; repouso(); });
+  // em repouso (mouse fora do dock): a fruta escolhida fica igual a quando o mouse passa por cima; sem escolha, o destaque passa de 5 em 5 segundos
+  repouso = () => {
+    const alvo = ITENS.find(i => i.classList.contains("sel")) || (cicloAtivo() ? ITENS[idxAuto] : null);
+    if (sobreDock) return;
+    ITENS.forEach(it => { poe(it, it === alvo ? ESC_MAX : 1); it.classList.toggle("foco", it === alvo); });
+  };
+  setInterval(() => {
+    if (sobreDock || !cicloAtivo() || !ITENS.length) return;
+    idxAuto = (idxAuto + 1) % ITENS.length; repouso(); ITENS[idxAuto]._previa();
+  }, 5000);
+  repouso();
+}
+let ITENS = [], idxAuto = 0, sobreDock = false, repouso = () => {};
+const cicloAtivo = () => !document.hidden && !document.querySelector(".ex.sel") && !$("palco").classList.contains("com-resultado");
+
+// ---------- consulta (RF02-RF07) ----------
+$("btnConsultar").onclick = () => consultar();
+let emConsulta = false;
+async function consultar() {
+  if (!arquivoSelecionado) { aviso("Escolha uma fruta no dock ou envie uma imagem.", true); return; }
+  if (emConsulta) { buscarDepois(); return; }
+  emConsulta = true;
+  const form = new FormData();
+  form.append("arquivo", arquivoSelecionado);
+  form.append("abordagem", $("abordagem").value);
+  form.append("k", $("k").value);
+  form.append("metrica", $("metrica").value);
+  $("btnConsultar").disabled = true; $("btnConsultar").innerHTML = '<span class="spin"></span>Buscando…';
+  const t0 = performance.now();
+  try {
+    const r = await chamar("/consulta", { method: "POST", body: form });
+    desenharResultado(r, performance.now() - t0);
+  } catch (e) { aviso("Erro: " + e.message, true); }
+  $("btnConsultar").disabled = false; $("btnConsultar").innerHTML = ICONE_BUSCA + "Buscar";
+  emConsulta = false;
+}
+document.addEventListener("keydown", ev => { if (ev.key === "Enter" && !["BUTTON", "INPUT"].includes(ev.target.tagName)) consultar(); });
+
+function tracoEtapas(t, totalCliente) {
+  const et = [["Decodificação", t.decodificacao, "#8d8676", "Abrir e preparar a imagem enviada"], ["Extração", t.extracao, "#e2480c", "Transformar a imagem em números (DINOv2 ou os 19 descritores)"], ["Busca", t.busca, "#16130f", "Procurar no índice FAISS as imagens mais próximas"]];
+  const soma = et.reduce((a, e) => a + e[1], 0) || 1, fm = (v) => v < 10 ? v.toFixed(1) : Math.round(v);
+  return '<div class="tempo-t">Tempo da busca</div>' +
+    `<div class="tempo-n" title="Tempo total no servidor. Com a rede, o navegador esperou ${totalCliente.toFixed(0)} ms">${fm(t.total_servidor)}<small>ms</small></div>` +
+    '<div class="traco">' + et.map(e => `<i style="width:${e[1] / soma * 100}%;background:${e[2]}" title="${e[0]}: ${e[3]}"></i>`).join("") + "</div>" +
+    '<div class="etapas">' + et.map(e => `<div style="--c:${e[2]}" title="${e[3]}">${e[0]}<b>${fm(e[1])} ms</b></div>`).join("") + "</div>";
+}
+
+// ---------- resultados ----------
+let urlConsulta = "";
+async function desenharResultado(r, totalCliente) {
+  ultimaResposta = r;
+  urlConsulta = URL.createObjectURL(arquivoSelecionado);
+  const sf = {}; await Promise.all([urlConsulta, ...r.resultados.map(x => x.url), ...(r.segmentacao ? [r.segmentacao.contorno] : [])].map(async u => sf[u] = await semFundo(u)));
+  SF = sf;
+  const trad = !!r.segmentacao, t = r.tempos_ms, melhor = r.resultados[0];
+  const cos = r.metrica === "cosseno", n = r.resultados.length;
+  const dmax = Math.max(...r.resultados.map(x => x.distancia), 1e-9);
+
+  if (trad) {
+    $("tabDescritores").innerHTML = "<tr><th>Descritor</th><th>Valor</th></tr>" +
+      Object.entries(r.descritores).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  }
+  $("gaveta").classList.remove("on");
+
+  // coluna da consulta: foto, resumo e tempos
+  let html = `<div class="col-consulta">
+      <div class="foto-consulta" data-zoom="0" title="Ampliar a imagem de consulta"><span>Sua consulta</span><img src="${sf[urlConsulta]}" alt="consulta" decoding="async"></div>
+      <div class="eyebrow" style="margin:6px 0 0"><b>Consulta</b> · ${r.abordagem === "profunda" ? "DINOv2" : "tradicional"}</div>
+      <h2 class="titulo">${melhor ? "Mais parecida com <em>" + ptNome(melhor.classe) + "</em>" : "Sem resultados"}</h2>
+      <div class="chips"><span title="Distância: ${cos ? "cosseno (compara o ângulo)" : "L2 (euclidiana, em linha reta)"}">${r.metrica.toUpperCase()}</span><span title="Tamanho do vetor que descreve a imagem">${r.dimensao} dim</span><span title="Quantidade de resultados pedidos">K ${n}</span></div>
+      ${trad ? `<div class="minis"><figure><img src="${r.segmentacao.mascara}" alt="máscara"><figcaption>máscara</figcaption></figure><figure><img src="${sf[r.segmentacao.contorno]}" alt="contorno"><figcaption>contorno</figcaption></figure></div>` : ""}
+      <div class="tempo">${tracoEtapas(t, totalCliente)}</div>
+      ${trad ? '<div class="acoes"><button class="pilula clara" id="abrirGaveta">Descritores</button></div>' : ""}
+    </div>`;
+
+  // cartões: um por resultado (RF05, RF07). Clicar abre a lupa com consulta x resultado lado a lado
+  html += '<div class="cartoes">' + r.resultados.map((x, i) => {
+    const pos = cos ? (1 - Math.max(0, Math.min(1, x.similaridade))) * 100 : x.distancia / dmax * 100;
+    const medida = cos ? x.similaridade.toFixed(3) : x.distancia.toFixed(3);
+    return `<button class="cartao${i === 0 ? " melhor" : ""}" data-zoom="${i + 1}" style="animation-delay:${(0.12 + i * 0.07).toFixed(2)}s" title="${x.nome} — comparar com a consulta" aria-label="Resultado ${x.rank}: ${ptNome(x.classe)}. Comparar com a consulta">
+      <div class="foto"><img src="${sf[x.url]}" alt="${ptNome(x.classe)}" decoding="async"></div><span class="rank">${x.rank}º</span>
+      <h3>${ptNome(x.classe)}</h3>
+      <div class="linha"><span title="${cos ? "Quanto maior, mais parecida" : "Quanto menor, mais parecida (0 = idêntica)"}">${cos ? "similaridade" : "distância"}</span><b>${medida}</b></div>
+      <div class="mini-regua" aria-hidden="true"><u style="width:${Math.max(3, pos).toFixed(0)}%"></u></div>
+      <div class="comparar">⤢ comparar</div></button>`;
+  }).join("") + "</div>";
+
+  $("grade").innerHTML = html;
+  $("palco").classList.add("com-resultado");
+  document.querySelectorAll("#grade [data-zoom]").forEach(el => el.onclick = () => abrirZoom(+el.dataset.zoom));
+  if ($("abrirGaveta")) $("abrirGaveta").onclick = () => $("gaveta").classList.toggle("on");
+  corDominante(document.querySelector(".foto-consulta img")).then(tingir);
+}
+$("fecharGaveta").onclick = () => $("gaveta").classList.remove("on");
+document.addEventListener("keydown", ev => {
+  if ($("zoom").classList.contains("on")) {
+    if (ev.key === "Escape") fecharZoom();
+    const n = ultimaResposta ? ultimaResposta.resultados.length : 0;      // na lupa, ← → trocam o resultado comparado
+    if (ev.key === "ArrowRight" && zAtual < n) abrirZoom(zAtual + 1);
+    if (ev.key === "ArrowLeft" && zAtual > 1) abrirZoom(zAtual - 1);
+  }
+});
+
+// ---------- comparação em tela cheia (consulta x resultado) ----------
+const Z = { s: 1, x: 0, y: 0 };
+let SF = {}, zAtual = 0, zModo = "lado", zPct = 50;
+const NFRUTA = (x) => `${x.rank}º · ${ptNome(x.classe)}`;
+function aplicarZoom() {
+  document.querySelectorAll(".painel img").forEach(im => { im.style.transform = `translate(-50%, -50%) translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`; im.classList.toggle("pix", Z.s > 3); });
+  $("zNivel").textContent = Math.round(Z.s * 100) + "%";
+}
+// paleta: as cores que mais aparecem na fruta (sem o fundo), para comparar "no olho"
+function paleta(src, n = 5) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 48; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 48, 48);
+      const d = g.getImageData(0, 0, 48, 48).data, b = {};
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const k = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | d[i + 2] >> 5; const o = b[k] || (b[k] = { r: 0, g: 0, b: 0, n: 0 }); o.r += d[i]; o.g += d[i + 1]; o.b += d[i + 2]; o.n++; }
+      const l = Object.values(b).sort((a, z) => z.n - a.n).map(o => ({ r: o.r / o.n, g: o.g / o.n, b: o.b / o.n, n: o.n })), esc = [];
+      for (const o of l) { if (esc.length >= n) break; if (esc.every(e => Math.hypot(e.r - o.r, e.g - o.g, e.b - o.b) > 40)) esc.push(o); }
+      const t = esc.reduce((a, e) => a + e.n, 0) || 1;
+      res(esc.map(e => `<i style="width:${e.n / t * 100}%;background:rgb(${e.r | 0},${e.g | 0},${e.b | 0})"></i>`).join(""));
+    };
+    im.onerror = () => res(""); im.src = src;
+  });
+}
+function proximidade(x) {   // 0..1 — escala relativa aos resultados desta busca (1 = idêntica)
+  const r = ultimaResposta;
+  if (r.metrica === "cosseno") return Math.max(0, Math.min(1, x.similaridade));
+  const dmax = Math.max(...r.resultados.map(v => v.distancia), 1e-9) * 1.15;
+  return Math.max(0.03, Math.min(1, 1 - x.distancia / dmax));
+}
+function desenharCena() {
+  const r = ultimaResposta, i = zAtual, x = i > 0 ? r.resultados[i - 1] : null;
+  const imgC = SF[urlConsulta] || urlConsulta, imgR = x ? (SF[x.url] || x.url) : "";
+  const cena = $("cmpCena"); cena.className = "cmp-cena" + (zModo === "revelar" && x ? " rev" : "");
+  if (!x) {
+    cena.innerHTML = `<div class="col-cmp"><div class="painel"><img src="${imgC}" alt="consulta"></div><div class="pal-bloco"><span>Cores principais</span><div class="pal" id="palC" title="As cores que mais aparecem na fruta (sem o fundo). Barras parecidas = frutas de cor parecida."></div></div><div class="nome-cmp"><small>Sua consulta</small></div></div>`;
+  } else if (zModo === "revelar") {
+    cena.innerHTML = `<div class="col-cmp"><div class="painel" id="pRev" style="--x:${zPct}%">
+        <div class="camada"><img src="${imgC}" alt="consulta"></div><div class="camada topo2"><img src="${imgR}" alt="${ptNome(x.classe)}"></div><div class="puxador"></div>
+        <span class="etq e">Consulta</span><span class="etq d">${NFRUTA(x)}</span></div>
+      <div class="nome-cmp"><small>Arraste</small>${ptNome(x.classe)}</div></div>`;
+  } else {
+    const p = proximidade(x), C = 2 * Math.PI * 46, medida = r.metrica === "cosseno" ? x.similaridade.toFixed(3) : x.distancia.toFixed(3);
+    cena.innerHTML = `<div class="col-cmp"><div class="painel"><img src="${imgC}" alt="consulta"></div><div class="pal-bloco"><span>Cores principais</span><div class="pal" id="palC" title="As cores que mais aparecem na fruta (sem o fundo). Barras parecidas = frutas de cor parecida."></div></div><div class="nome-cmp"><small>Consulta</small></div></div>
+      <div class="meio-cmp" title="Proximidade relativa aos resultados desta busca (100% = idêntica). ${r.metrica === "cosseno" ? "Similaridade" : "Distância"}: ${medida}">
+        <div class="anel"><svg viewBox="0 0 112 112"><circle class="fundo" cx="56" cy="56" r="46"/><circle class="valor" cx="56" cy="56" r="46" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-alvo="${C * (1 - p)}"/></svg><b>${Math.round(p * 100)}<small>%</small></b></div>proximidade</div>
+      <div class="col-cmp"><div class="painel"><img src="${imgR}" alt="${ptNome(x.classe)}"></div><div class="pal-bloco"><span>Cores principais</span><div class="pal" id="palR" title="As cores que mais aparecem na fruta (sem o fundo). Barras parecidas = frutas de cor parecida."></div></div><div class="nome-cmp"><small>${x.rank}º</small>${ptNome(x.classe)}</div></div>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const v = cena.querySelector(".valor"); if (v) v.style.strokeDashoffset = v.dataset.alvo; }));
+  }
+  if ($("palC")) paleta(imgC).then(h => { if ($("palC")) $("palC").innerHTML = h; });
+  if ($("palR")) paleta(imgR).then(h => { if ($("palR")) $("palR").innerHTML = h; });
+  // tira de miniaturas: consulta + resultados, para trocar com um clique
+  $("tira").innerHTML = `<button data-i="0" class="${i === 0 ? "on" : ""}" title="Sua consulta"><img src="${imgC}" alt="consulta"><em>você</em></button><span class="sep"></span>` +
+    r.resultados.map((v, k) => `<button data-i="${k + 1}" class="${i === k + 1 ? "on" : ""}" title="${NFRUTA(v)}"><img src="${SF[v.url] || v.url}" alt="${ptNome(v.classe)}"><em>${v.rank}º</em></button>`).join("");
+  $("tira").querySelectorAll("button").forEach(b => b.onclick = () => abrirZoom(+b.dataset.i));
+  $("zModo").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === zModo));
+  $("zModo").style.visibility = x ? "visible" : "hidden";
+  // interação: zoom pela roda, arrastar para mover (ou para mover a barra, no modo revelar)
+  document.querySelectorAll(".painel").forEach(pn => {
+    pn.addEventListener("wheel", e => { e.preventDefault(); Z.s = Math.max(1, Math.min(14, Z.s * Math.exp(-e.deltaY * 0.0018))); if (Z.s === 1) Z.x = Z.y = 0; aplicarZoom(); }, { passive: false });
+    let ar = false, x0 = 0, y0 = 0, zx = 0, zy = 0;
+    const barra = (e) => { const b = pn.getBoundingClientRect(); zPct = Math.max(0, Math.min(100, (e.clientX - b.left) / b.width * 100)); pn.style.setProperty("--x", zPct + "%"); };
+    pn.addEventListener("pointerdown", e => { ar = true; x0 = e.clientX; y0 = e.clientY; zx = Z.x; zy = Z.y; pn.setPointerCapture(e.pointerId); if (pn.id === "pRev") barra(e); });
+    pn.addEventListener("pointermove", e => { if (!ar) return; if (pn.id === "pRev") barra(e); else if (Z.s > 1) { Z.x = zx + (e.clientX - x0); Z.y = zy + (e.clientY - y0); aplicarZoom(); } });
+    pn.addEventListener("pointerup", () => { ar = false; });
+    pn.addEventListener("dblclick", () => { Z.s = 1; Z.x = Z.y = 0; aplicarZoom(); });
+  });
+  aplicarZoom();
+}
+function abrirZoom(i) {
+  if (!ultimaResposta) return;
+  zAtual = i; Z.s = 1; Z.x = Z.y = 0;
+  $("zoom").classList.add("on"); desenharCena();
+}
+function fecharZoom() { $("zoom").classList.remove("on"); }
+$("zFechar").onclick = fecharZoom;
+$("zoom").addEventListener("click", e => { if (e.target === $("zoom") || e.target === $("cmpCena")) fecharZoom(); });
+$("zModo").querySelectorAll("button").forEach(b => b.onclick = () => { zModo = b.dataset.m; Z.s = 1; Z.x = Z.y = 0; desenharCena(); });
+$("zMais").onclick = () => { Z.s = Math.min(14, Z.s * 1.4); aplicarZoom(); };
+$("zMenos").onclick = () => { Z.s = Math.max(1, Z.s / 1.4); if (Z.s === 1) Z.x = Z.y = 0; aplicarZoom(); };
+$("zReset").onclick = () => { Z.s = 1; Z.x = Z.y = 0; aplicarZoom(); };
+
+// ---------- balão padrão (substitui o balão do navegador, que é feio e inconsistente) ----------
+(function () {
+  const t = document.createElement("div"); t.className = "dica"; t.setAttribute("role", "tooltip"); document.body.appendChild(t);
+  let alvo = null, espera = 0;
+  const esconde = () => { clearTimeout(espera); t.classList.remove("on"); alvo = null; };
+  const mostra = (el) => {
+    t.textContent = el.dataset.tip; t.style.left = "0px"; t.style.top = "0px";
+    const r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - h - 10;
+    if (y < 8) y = r.bottom + 10;
+    x = Math.max(8, Math.min(innerWidth - w - 8, x)); t.style.left = x + "px"; t.style.top = y + "px"; t.classList.add("on");
+  };
+  const entra = (e) => {
+    const el = e.target.closest && e.target.closest("[title],[data-tip]"); if (!el || el === alvo) return;
+    if (el.hasAttribute("title")) { const v = el.getAttribute("title"); el.removeAttribute("title"); if (v) { el.dataset.tip = v; if (!el.getAttribute("aria-label") && !el.textContent.trim()) el.setAttribute("aria-label", v); } }
+    if (!el.dataset.tip) return;
+    clearTimeout(espera); alvo = el; espera = setTimeout(() => mostra(el), e.type === "focusin" ? 0 : 280);
+  };
+  document.addEventListener("mouseover", entra); document.addEventListener("focusin", entra);
+  document.addEventListener("mouseout", e => { if (alvo && !alvo.contains(e.relatedTarget)) esconde(); });
+  document.addEventListener("focusout", esconde); document.addEventListener("mousedown", esconde); document.addEventListener("scroll", esconde, true); document.addEventListener("keydown", esconde);
+})();
+
+// clicar no nome: volta para a tela inicial, sem nenhuma fruta escolhida e sem resultado
+$("marca").onclick = () => {
+  fecharZoom(); $("gaveta").classList.remove("on"); $("palco").classList.remove("com-resultado");
+  arquivoSelecionado = null; ultimaResposta = null; previaAtual = "";
+  document.querySelectorAll(".ex").forEach(e => e.classList.remove("sel"));
+  repouso(); if (ITENS[idxAuto]) ITENS[idxAuto]._previa();
+};
+
+atualizarStatus().then(carregarExemplos).catch(e => aviso("Erro: " + e.message, true));
+</script>
+</body>
+</html>

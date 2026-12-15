@@ -1,0 +1,10 @@
+arquivo,classe_esperada,trad_top1,trad_acertou_top1,trad_p5_pct,trad_top5,trad_tempo_ms,dinov2_top1,dinov2_acertou_top1,dinov2_p5_pct,dinov2_top5,dinov2_tempo_ms
+abacaxi.jpeg,Pineapple 1,Banana 1,False,0.0,"Banana 1, Banana 1, Banana 1, Banana 1, Banana 1",90.359,Pineapple 1,True,100.0,"Pineapple 1, Pineapple 1, Pineapple 1, Pineapple 1, Pineapple 1",2001.418
+bananaFundoBranco.jpeg,Banana 1,Limes 1,False,0.0,"Limes 1, Limes 1, Limes 1, Limes 1, Limes 1",14.493,Banana 1,True,100.0,"Banana 1, Banana 1, Banana 1, Banana 1, Banana 1",352.355
+bananaFundoVermelho.jpeg,Banana 1,Banana 1,True,100.0,"Banana 1, Banana 1, Banana 1, Banana 1, Banana 1",12.148,Banana 1,True,100.0,"Banana 1, Banana 1, Banana 1, Banana 1, Banana 1",352.123
+laranja.jpeg,Orange 1,Clementine 1,False,0.0,"Clementine 1, Lemon 1, Clementine 1, Clementine 1, Clementine 1",11.018,Orange 1,True,100.0,"Orange 1, Orange 1, Orange 1, Orange 1, Orange 1",372.219
+limao.jpeg,Limes 1,Pear 1,False,0.0,"Pear 1, Pear 1, Pear 1, Pear 1, Pear 1",12.903,Limes 1,True,100.0,"Limes 1, Limes 1, Limes 1, Limes 1, Limes 1",363.963
+maca.jpeg,Apple Red 1,Apple Red 1,True,100.0,"Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1",10.538,Apple Red 1,True,100.0,"Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1",351.992
+morango.jpeg,Strawberry 1,Banana 1,False,40.0,"Banana 1, Strawberry 1, Banana 1, Strawberry 1, Apple Red 1",10.556,Strawberry 1,True,100.0,"Strawberry 1, Strawberry 1, Strawberry 1, Strawberry 1, Strawberry 1",360.346
+perajpeg.jpeg,Pear 1,Banana 1,False,0.0,"Banana 1, Banana 1, Banana 1, Banana 1, Banana 1",11.281,Pear 1,True,100.0,"Pear 1, Pear 1, Pear 1, Pear 1, Pear 1",196.411
+tomate.jpeg,Tomato 1,Apple Red 1,False,0.0,"Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1, Apple Red 1",11.921,Tomato 1,True,100.0,"Tomato 1, Tomato 1, Tomato 1, Tomato 1, Tomato 1",408.019

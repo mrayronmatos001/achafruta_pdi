@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant FE as Frontend (index.html)
+    participant APP as app.py (FastAPI)
+    participant PIPE as pipeline.py (apoio)
+    participant IDX as indice.py (FAISS)
+    participant EXT as tradicional.py / profundo.py
+    U->>FE: escolhe imagem, abordagem, K e métrica
+    FE->>APP: POST /consulta (multipart/form-data)
+    APP->>APP: valida parâmetros
+    APP->>PIPE: decodificar_imagem(bytes)
+    APP->>IDX: consultar_por_imagem(imagem, abordagem, k, ...)
+    IDX->>EXT: extrair vetor (mesmo método da indexação, RN07)
+    EXT-->>IDX: vetor float32 (19D ou 384D)
+    IDX->>IDX: buscar(vetor, k, métrica) no índice FAISS
+    IDX-->>APP: k vizinhos ordenados + tempos (extração, busca)
+    opt abordagem tradicional (RF09)
+        APP->>PIPE: detalhes_segmentacao(imagem)
+        PIPE-->>APP: máscara, contorno e 19 descritores
+    end
+    APP-->>FE: JSON (resultados com url, tempos, segmentação)
+    FE-->>U: miniaturas ordenadas, tempos, máscara e descritores

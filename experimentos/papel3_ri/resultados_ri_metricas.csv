@@ -1,0 +1,13 @@
+abordagem,metrica,k,precision_pct,precision_dp,recall_pct,recall_teto_pct,tempo_busca_media_ms,tempo_busca_mediana_ms,tempo_busca_dp_ms
+tradicional,l2,1,99.58,6.45,1.17,1.18,0.0327,0.0323,0.0033
+tradicional,l2,5,99.08,8.03,5.83,5.88,0.0327,0.0323,0.0033
+tradicional,l2,10,96.88,12.09,11.4,11.76,0.0327,0.0323,0.0033
+tradicional,cosseno,1,99.17,9.11,1.17,1.18,0.0291,0.0285,0.004
+tradicional,cosseno,5,98.33,10.05,5.78,5.88,0.0291,0.0285,0.004
+tradicional,cosseno,10,96.71,12.49,11.38,11.76,0.0291,0.0285,0.004
+profunda,l2,1,100.0,0.0,1.18,1.18,0.0782,0.0692,0.0246
+profunda,l2,5,100.0,0.0,5.88,5.88,0.0782,0.0692,0.0246
+profunda,l2,10,99.12,6.04,11.66,11.76,0.0782,0.0692,0.0246
+profunda,cosseno,1,100.0,0.0,1.18,1.18,0.0904,0.0843,0.028
+profunda,cosseno,5,100.0,0.0,5.88,5.88,0.0904,0.0843,0.028
+profunda,cosseno,10,99.12,6.04,11.66,11.76,0.0904,0.0843,0.028

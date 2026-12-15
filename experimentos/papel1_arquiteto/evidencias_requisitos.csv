@@ -1,0 +1,18 @@
+﻿requisito,descricao,teste,resultado,evidencia
+RF01,Criar e armazenar coleção de imagens,POST /indexar e conferência dos arquivos em indices/,ATENDIDO,"1020 imagens em 12 classes indexadas; 8 arquivos em indices/ (metadados.json, scaler, vetores e 4 índices .faiss)"
+RN01,Arquitetura cliente-servidor,Cliente HTTP (httpx) falando com uvicorn em 127.0.0.1:8766,ATENDIDO,"GET /status, POST /indexar e POST /consulta atendidos pelo servidor FastAPI; interface em HTML/JS separada (frontend/index.html)"
+RF02,Consulta com imagem de entrada,POST /consulta (multipart) com uma imagem de teste,ATENDIDO,"HTTP 200 com resultados para tradicional, profunda"
+RF04,Duas abordagens de recuperação,Consulta nas duas abordagens,ATENDIDO,"abordagens disponíveis nesta execução: tradicional, profunda"
+RF03,Selecionar a abordagem na consulta,Campo 'abordagem' + valor inválido,ATENDIDO,resposta devolve a abordagem pedida; valor inválido retorna HTTP 400
+RF05,Resultados ordenados por similaridade,Distâncias L2 não decrescentes por posição,ATENDIDO,rank 1..K com distância crescente nas duas abordagens
+RF06,Configurar quantidade de resultados (K),"K = 1, 5, 10 e 20",ATENDIDO,"tamanho devolvido por K: {1: 1, 5: 5, 10: 10, 20: 20}"
+RF07,Informações que identificam as imagens,Campos do resultado + download da miniatura,ATENDIDO,"campos: ['caminho', 'classe', 'distancia', 'id', 'nome', 'rank', 'similaridade', 'url']; miniatura HTTP 200"
+RF08,Consultas com imagem externa à coleção,Upload de imagem que não está indexada,ATENDIDO,foto externa abacaxi.jpeg: HTTP 200
+RF09,Descritores numéricos dos objetos segmentados,Campo 'descritores' da abordagem tradicional,ATENDIDO,"19 descritores (forma, textura, cor) + máscara e contorno em PNG"
+RN03,"Segmentação, representação e descrição adequadas",Revisão do pipeline e resposta da API,ATENDIDO,"HSV + morfologia (segmentação), maior contorno (representação), 19 descritores (descrição)"
+RN04,Segmentação alimenta representação/descrição,descritores calculados dentro da máscara,ATENDIDO,extrair_descritores_brutos usa a máscara para textura e cor; evidência quantitativa no relatório do Papel 2
+RN02,Uso de FAISS,Tipo dos objetos de índice carregados do disco,ATENDIDO,IndexFlatL2 (1020 vetores) e IndexFlatIP (1020 vetores); 4 arquivos .faiss gravados
+RN05,Abordagem profunda com DINOv2,Modelo e dimensão do vetor,ATENDIDO,"dinov2_vits14, 384 dimensões, pesos pré-treinados (sem ajuste fino)"
+RN06,Representações compatíveis com indexação/busca,Ambas indexadas e consultadas pela mesma API FAISS,ATENDIDO,"vetores float32 de dimensões {'tradicional': 19, 'profunda': 384} no mesmo indice.py"
+RN07,Características de consulta consistentes com a indexação,Consultar uma imagem já indexada,ATENDIDO,tradicional: 1º resultado '106_100.jpg' a 0.00e+00; profunda: 1º resultado '106_100.jpg' a 0.00e+00 (distância ~0 prova mesma extração e mesmo z-score)
+RN08,"Documentação de instalação, execução e uso",README.md contém as seções,ATENDIDO,"README.md com instalação, preparação da base, execução do servidor, uso da interface e dos experimentos"
